@@ -12,12 +12,14 @@ import {
   registerRichText,
 } from '@lexical/rich-text';
 import { CAN_USE_DOM } from '@lexical/utils';
-import type { LexicalEditor } from 'lexical';
+import type { ElementNode, LexicalEditor, LexicalNode, PointType, RangeSelection } from 'lexical';
 import {
   $createLineBreakNode,
   $createParagraphNode,
+  $findMatchingParent,
   $getSelection,
   $isElementNode,
+  $isLineBreakNode,
   $isParagraphNode,
   $isRangeSelection,
   $isTextNode,
@@ -64,6 +66,97 @@ import { registerProgressiveSelectAll } from './progressive-select-all';
 import { registerBlockBackspace, registerLastElement, registerRichKeydown } from './register';
 
 patchBreakLine();
+
+function $isPointAtBlockEnd(point: PointType, block: ElementNode): boolean {
+  const pointNode = point.getNode();
+
+  if (point.type === 'text') {
+    const textNode = point.getNode();
+    if (point.offset !== textNode.getTextContentSize()) {
+      return false;
+    }
+  } else {
+    const elementNode = point.getNode();
+    if (point.offset !== elementNode.getChildrenSize()) {
+      return false;
+    }
+  }
+
+  let currentNode: LexicalNode = pointNode;
+  while (!currentNode.is(block)) {
+    if (currentNode.getNextSibling() !== null) {
+      return false;
+    }
+    const parent = currentNode.getParent();
+    if (!parent) {
+      return false;
+    }
+    currentNode = parent;
+  }
+
+  return true;
+}
+
+function $isLastQuoteBlock(block: ElementNode, quoteNode: QuoteNode): boolean {
+  if (block.is(quoteNode)) {
+    return true;
+  }
+
+  let quoteChild: LexicalNode = block;
+  let parent = quoteChild.getParent();
+  while (parent && !parent.is(quoteNode)) {
+    quoteChild = parent;
+    parent = quoteChild.getParent();
+  }
+
+  return parent !== null && quoteChild.is(quoteNode.getLastChild());
+}
+
+function $exitQuoteAtEmptyLineBreak(selection: RangeSelection): boolean {
+  if (!selection.isCollapsed()) {
+    return false;
+  }
+
+  const quoteNode = $findMatchingParent(selection.anchor.getNode(), (node): node is QuoteNode =>
+    $isQuoteNode(node),
+  );
+  if (!quoteNode) {
+    return false;
+  }
+
+  const block = $findMatchingParent(
+    selection.anchor.getNode(),
+    (node): node is ElementNode => $isElementNode(node) && !node.isInline(),
+  );
+  if (
+    !block ||
+    !$isPointAtBlockEnd(selection.anchor, block) ||
+    !$isLastQuoteBlock(block, quoteNode)
+  ) {
+    return false;
+  }
+
+  const trailingLineBreak = block.getLastDescendant();
+  if (!$isLineBreakNode(trailingLineBreak)) {
+    return false;
+  }
+
+  trailingLineBreak.remove();
+  if (!block.is(quoteNode) && block.isEmpty()) {
+    block.remove();
+  }
+
+  const paragraphNode = $createParagraphNode();
+  paragraphNode.setDirection(quoteNode.getDirection());
+  if (quoteNode.isEmpty()) {
+    quoteNode.replace(paragraphNode);
+  } else {
+    quoteNode.insertAfter(paragraphNode);
+  }
+  paragraphNode.select();
+
+  return true;
+}
 
 export interface CommonPluginOptions extends PasteHandlerConfig {
   /**
@@ -557,7 +650,7 @@ export const CommonPlugin: IEditorPluginConstructor<CommonPluginOptions> = class
       // This allows breaking out of code blocks with Shift+Enter
       editor.registerCommand(
         INSERT_LINE_BREAK_COMMAND,
-        () => {
+        (selectStart) => {
           // editor.getEditorState().read(() => {
           const selection = $getSelection();
           if (!$isRangeSelection(selection)) {
@@ -581,6 +674,10 @@ export const CommonPlugin: IEditorPluginConstructor<CommonPluginOptions> = class
           const inQuote = $isCursorInQuote(selection);
 
           if (inQuote) {
+            if (selectStart !== true && $exitQuoteAtEmptyLineBreak(selection)) {
+              return true;
+            }
+
             // We're in a quote block, allow normal line break behavior
             // This preserves line breaks within quotes while maintaining quote formatting
             return false;
