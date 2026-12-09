@@ -188,7 +188,7 @@
     "react-hotkeys-hook": "^5.3.3",
     "react-router": "8.2.0",
     "remark-cli": "^12.0.1",
-    "semantic-release": "^21.1.2",
+    "semantic-release": "^25.0.9",
     "stylelint": "^17.14.1",
     "tsdown": "^0.22.14",
     "tsrs": "0.18.0-ts7.1.0-dev.20260929",
