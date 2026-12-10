@@ -6,6 +6,7 @@ import type {
 } from 'lexical';
 import { $createParagraphNode, $getRoot, HISTORY_MERGE_TAG, SKIP_COLLAB_TAG } from 'lexical';
 
+import { setEditorStateAsStored } from '@/editor-kernel/utils';
 import { $normalizeNodeIds, migrateSerializedNodeIds } from '@/plugins/common/node/node-id';
 
 import type { YjsInitialEditorState } from '../types';
@@ -52,7 +53,7 @@ export function initializeEditor(
         $normalizeNodeIds($getRoot());
       },
     );
-    editor.setEditorState(parsedState, updateOptions);
+    setEditorStateAsStored(editor, parsedState, updateOptions);
     return;
   }
 

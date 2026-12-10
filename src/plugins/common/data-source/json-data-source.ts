@@ -18,6 +18,7 @@ import {
 
 import { DataSource } from '@/editor-kernel';
 import type { IWriteOptions } from '@/editor-kernel/data-source';
+import { setEditorStateAsStored } from '@/editor-kernel/utils';
 import { $normalizeNodeIds, migrateSerializedNodeIds } from '@/plugins/common/node/node-id';
 
 import { cursorNodeSerialized } from '../node/cursor';
@@ -91,7 +92,7 @@ export default class JSONDataSource extends DataSource {
     const editorState = editor.parseEditorState({ root: dataObj.root }, () => {
       $normalizeNodeIds($getRoot());
     });
-    editor.setEditorState(editorState);
+    setEditorStateAsStored(editor, editorState);
   }
 
   write(editor: LexicalEditor, options?: IWriteOptions): any {

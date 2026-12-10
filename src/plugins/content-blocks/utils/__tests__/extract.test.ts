@@ -187,6 +187,30 @@ describe('extractContentBlocks', () => {
     });
   });
 
+  it('splits inline files out of a paragraph and keeps placeholders for pending files', () => {
+    seed(
+      kernel,
+      paragraphRoot([
+        paragraph([
+          textNode('before'),
+          fileNode({ fileUrl: 'https://cdn/one.pdf', name: 'one.pdf', status: 'uploaded' }),
+          textNode('between'),
+          fileNode({ fileUrl: 'https://cdn/two.csv', name: 'two.csv', status: 'uploaded' }),
+          fileNode({ name: 'pending.txt', status: 'pending' }),
+          textNode('after'),
+        ]),
+      ]),
+    );
+    const blocks = getBlocks(kernel);
+    expect(blocks).toEqual([
+      { text: 'before', type: 'text' },
+      { name: 'one.pdf', type: 'file', url: 'https://cdn/one.pdf' },
+      { text: 'between', type: 'text' },
+      { name: 'two.csv', type: 'file', url: 'https://cdn/two.csv' },
+      { text: '[file uploading: pending.txt]\n\nafter', type: 'text' },
+    ]);
+  });
+
   it('drops non-uploaded image and adds a loading placeholder', () => {
     seed(
       kernel,

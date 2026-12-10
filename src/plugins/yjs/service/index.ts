@@ -2,6 +2,7 @@ import { type Binding, type Provider, type UserState } from '@lexical/yjs';
 import { $getRoot, SKIP_COLLAB_TAG } from 'lexical';
 import type { Doc } from 'yjs';
 
+import { setEditorStateAsStored } from '@/editor-kernel/utils';
 import {
   $normalizeNodeIds,
   editorStateHasCompleteNodeIds,
@@ -160,7 +161,7 @@ export class YjsService {
       return false;
     }
 
-    binding.editor.setEditorState(nextEditorState, { tag: SKIP_COLLAB_TAG });
+    setEditorStateAsStored(binding.editor, nextEditorState, { tag: SKIP_COLLAB_TAG });
 
     const replaceSharedState = () => {
       const collabRoot = binding.root as Binding['root'] & { _children: unknown[] };

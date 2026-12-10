@@ -83,8 +83,11 @@ describe('link litexml', () => {
     });
 
     const markdown = editor.getDocument('markdown') as unknown as string;
+    // `link-card` is inline: since Lexical 0.46 (#8716) an inline child of the root is wrapped
+    // in a paragraph, the same shape the editor produces when a card is inserted, so the
+    // markdown writer ends that paragraph with a blank line.
     expect(markdown).toBe(
-      '[Card title](https://lobehub.com)\n' +
+      '[Card title](https://lobehub.com)\n\n' +
         '[Block card title](https://lobehub.com/block)\n' +
         '[Iframe title](https://lobehub.com/embed)\n' +
         '[Schema title](schema://card/123)\n',
@@ -105,8 +108,11 @@ describe('link litexml', () => {
     );
 
     const markdown = editor.getDocument('markdown') as unknown as string;
+    // `link-card` is inline: since Lexical 0.46 (#8716) an inline child of the root is wrapped
+    // in a paragraph, the same shape the editor produces when a card is inserted, so the
+    // markdown writer ends that paragraph with a blank line.
     expect(markdown).toBe(
-      '[Card title](https://lobehub.com)\n' +
+      '[Card title](https://lobehub.com)\n\n' +
         '[Block card title](https://lobehub.com/block)\n' +
         '[Iframe title](https://lobehub.com/embed)\n' +
         '[Schema title](schema://card/123)\n',

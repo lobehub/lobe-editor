@@ -6,6 +6,8 @@ import { $getRoot } from 'lexical';
 import { motion } from 'motion/react';
 import { createElement, type ReactElement, type ReactNode, use, useMemo } from 'react';
 
+import { setEditorStateAsStored } from '@/editor-kernel/utils';
+
 import { renderNode } from './engine/render-tree';
 import { rendererNodes } from './nodes';
 import { createDefaultRenderers } from './renderers';
@@ -38,7 +40,7 @@ export function LexicalRenderer({
       },
     });
     const state = editor.parseEditorState(value);
-    editor.setEditorState(state);
+    setEditorStateAsStored(editor, state);
 
     let result: ReactNode = null;
     const headingSlugs = new Map<string, number>();
