@@ -4,6 +4,7 @@ import { $getRoot, $getSelection } from 'lexical';
 import { DataSource } from '@/editor-kernel';
 import type { IWriteOptions } from '@/editor-kernel/data-source';
 import { INodeHelper } from '@/editor-kernel/inode/helper';
+import { setEditorStateAsStored } from '@/editor-kernel/utils';
 import { $normalizeNodeIds } from '@/plugins/common/node/node-id';
 
 export default class TextDataSource extends DataSource {
@@ -25,7 +26,7 @@ export default class TextDataSource extends DataSource {
     const editorState = editor.parseEditorState({ root: rootNode } as any, () => {
       $normalizeNodeIds($getRoot());
     });
-    editor.setEditorState(editorState);
+    setEditorStateAsStored(editor, editorState);
   }
 
   write(editor: LexicalEditor, options?: IWriteOptions): any {

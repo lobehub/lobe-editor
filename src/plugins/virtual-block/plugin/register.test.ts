@@ -59,6 +59,12 @@ class TestDecoratorNode extends DecoratorNode<null> {
   updateDOM(): false {
     return false;
   }
+
+  // A block decorator, like `hr` or a block card. Since Lexical 0.46 (#8716) an inline node
+  // (the DecoratorNode default) directly under the root is wrapped in a paragraph.
+  isInline(): false {
+    return false;
+  }
 }
 
 function $createTestDecoratorNode(): TestDecoratorNode {

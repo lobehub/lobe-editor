@@ -1,4 +1,12 @@
-import type { EditorConfig, ElementNode, LexicalEditor, LexicalNode, NodeKey } from 'lexical';
+import type {
+  EditorConfig,
+  EditorSetOptions,
+  EditorState,
+  ElementNode,
+  LexicalEditor,
+  LexicalNode,
+  NodeKey,
+} from 'lexical';
 import { $getNodeByKey, createEditor } from 'lexical';
 
 import type { IEditorKernel, IServiceID } from '@/types';
@@ -19,6 +27,23 @@ export function createEmptyEditorState() {
   // Create a temporary editor to get an empty state
   const tempEditor = createEditor();
   return tempEditor.getEditorState();
+}
+
+/**
+ * Loads a parsed document into the editor as it was stored.
+ *
+ * Since Lexical 0.46 (facebook/lexical#8716), `setEditorState` marks every node of a state from
+ * `parseEditorState` dirty, so every node transform runs on load: `ListNode` merges two adjacent
+ * lists of the same type, for example. The loaded document would then differ from the saved one
+ * (and a collaborative one would write that difference back). `clone()` keeps the nodes and the
+ * selection but not the "freshly parsed" flag, which restores the load behavior of Lexical 0.42.
+ */
+export function setEditorStateAsStored(
+  editor: LexicalEditor,
+  editorState: EditorState,
+  options?: EditorSetOptions,
+): void {
+  editor.setEditorState(editorState.clone(), options);
 }
 
 export function assert(cond?: boolean, message?: string): asserts cond {

@@ -55,7 +55,11 @@ type FileLikeNode = LexicalNode & {
 
 const isAtomicNode = (node: LexicalNode): boolean => ATOMIC_TYPES.has(node.getType());
 
-const isInlineAtomicNode = (node: LexicalNode): boolean => node.getType() === 'image';
+// `file` is inline (inserted into the current paragraph), and since Lexical 0.46 a file that
+// was placed directly under the root is wrapped in a paragraph too, so it is lifted out of
+// its paragraph like an inline image.
+const isInlineAtomicNode = (node: LexicalNode): boolean =>
+  node.getType() === 'image' || node.getType() === 'file';
 
 const isImageType = (type: string) => type === 'image' || type === 'block-image';
 

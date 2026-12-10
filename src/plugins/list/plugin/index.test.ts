@@ -95,6 +95,40 @@ describe('List Plugin', () => {
     expect(Array.from(root.querySelectorAll('ol'), (list) => list.start)).toEqual([5, 7]);
   });
 
+  it('keeps adjacent lists separate when loading a stored JSON document', () => {
+    const editor = new Kernel();
+    editor.registerPlugins([MarkdownPlugin, CommonPlugin, ListPlugin]);
+    const root = document.createElement('div');
+    editor.setRootElement(root);
+    const element = { direction: null, format: '', indent: 0, version: 1 };
+    const list = (start: number, text: string) => ({
+      ...element,
+      children: [
+        {
+          ...element,
+          children: [
+            { detail: 0, format: 0, mode: 'normal', style: '', text, type: 'text', version: 1 },
+          ],
+          type: 'listitem',
+          value: start,
+        },
+      ],
+      listType: 'number',
+      start,
+      tag: 'ol',
+      type: 'list',
+    });
+
+    // Lexical 0.46 runs node transforms when it loads a parsed state, and ListNode's transform
+    // merges adjacent lists of the same type; a stored document must load unchanged.
+    editor.setDocument('json', {
+      root: { ...element, children: [list(5, 'First list'), list(7, 'Second list')], type: 'root' },
+    });
+
+    expect(Array.from(root.querySelectorAll('ol'), (ol) => ol.start)).toEqual([5, 7]);
+    expect((editor.getDocument('json') as any).root.children).toHaveLength(2);
+  });
+
   it.each([
     {
       items: ['添加渠道模型', '查看模型价格', ''],

@@ -13,7 +13,7 @@ import {
   isHTMLElement,
   mergeRegister,
 } from '@lexical/utils';
-import type { LexicalCommand, LexicalEditor } from 'lexical';
+import type { ElementNode, LexicalCommand, LexicalEditor } from 'lexical';
 import {
   $getNearestNodeFromDOMNode,
   $getSelection,
@@ -128,7 +128,8 @@ function findCheckListItemSibling(node: ListItemNode, backward: boolean): ListIt
   // Going up in a tree to get non-null sibling
   while (!sibling && $isListItemNode(parent)) {
     // Get li -> parent ul/ol -> parent li
-    parent = parent.getParentOrThrow().getParent();
+    const parentListItem: ElementNode | null = parent.getParentOrThrow().getParent();
+    parent = $isListItemNode(parentListItem) ? parentListItem : null;
 
     if (parent) {
       sibling = backward ? parent.getPreviousSibling() : parent.getNextSibling();

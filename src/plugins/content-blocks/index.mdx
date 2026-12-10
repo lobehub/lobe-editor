@@ -119,20 +119,20 @@ type ContentBlock =
 | --------------------------------------------- | ---------------------------------------- |
 | `image` (inline)                              | Image block (lifted out of its parent)   |
 | `block-image`                                 | Image block                              |
-| `file`                                        | File block                               |
+| `file` (inline)                               | File block (lifted out of its parent)    |
 | `paragraph` / `heading` / `quote` (text-only) | Part of a text block                     |
 | Other elements (list, table, code, …)         | Serialized as markdown into a text block |
 
 ### Container splitting
 
-Paragraphs, headings, and quotes that contain inline images are **split** around each image:
+Paragraphs, headings, and quotes that contain inline images or files are **split** around each of them:
 
 ```text
 Paragraph [ "before " <image src=A> " after" ]
   →  text("before") + image(A) + text("after")
 ```
 
-Non-splittable containers (lists, tables, code blocks) keep their inline images inline — the markdown writer renders them as `![alt](src)` within the text block.
+Non-splittable containers (lists, tables, code blocks) keep their inline images and files inline — the markdown writer renders them as `![alt](src)` / `[name](url)` within the text block.
 
 ### Root-level atomics
 

@@ -20,6 +20,7 @@ import remarkGfm from 'remark-gfm';
 import { DataSource } from '@/editor-kernel';
 import type { IWriteOptions } from '@/editor-kernel/data-source';
 import { INodeHelper } from '@/editor-kernel/inode/helper';
+import { setEditorStateAsStored } from '@/editor-kernel/utils';
 import { $normalizeNodeIds } from '@/plugins/common/node/node-id';
 import { INodeService } from '@/plugins/inode';
 import type { IServiceID } from '@/types';
@@ -74,7 +75,7 @@ export default class MarkdownDataSource extends DataSource {
     const editorState = editor.parseEditorState(inode, () => {
       $normalizeNodeIds($getRoot());
     });
-    editor.setEditorState(editorState);
+    setEditorStateAsStored(editor, editorState);
   }
 
   write(editor: LexicalEditor, options?: IWriteOptions): any {

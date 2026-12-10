@@ -5,6 +5,7 @@ import { $getRoot, $getSelection, $isElementNode, $isRangeSelection } from 'lexi
 import { DataSource } from '@/editor-kernel';
 import type { IWriteOptions } from '@/editor-kernel/data-source';
 import { INodeHelper } from '@/editor-kernel/inode/helper';
+import { setEditorStateAsStored } from '@/editor-kernel/utils';
 import { $getNodeId, $normalizeNodeIds } from '@/plugins/common/node/node-id';
 import { INodeService } from '@/plugins/inode';
 import type { IServiceID } from '@/types';
@@ -73,7 +74,7 @@ export default class LitexmlDataSource extends DataSource {
         $normalizeNodeIds($getRoot());
       });
 
-      editor.setEditorState(newState);
+      setEditorStateAsStored(editor, newState);
     } catch (error) {
       logger.error('Failed to parse XML:', error);
       throw error;
