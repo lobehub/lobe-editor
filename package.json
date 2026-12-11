@@ -181,7 +181,7 @@
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-hotkeys-hook": "^5.3.3",
-    "react-router": "8.2.0",
+    "react-router": "8.3.0",
     "remark-cli": "^12.0.1",
     "semantic-release": "^25.0.9",
     "stylelint": "^17.14.1",
