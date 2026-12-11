@@ -2,6 +2,40 @@
 
 # Changelog
 
+### [Version&nbsp;7.3.3](https://github.com/lobehub/lobe-editor/compare/v7.3.2...v7.3.3)
+<sup>Released on **2026-12-11**</sup>
+
+
+#### 🐛 Bug Fixes
+
+- **release**: Preset 选项传副本，避免 conventional-changelog 修改冻结对象, writerOpts.transform 前复制 commit，避免 Cannot modify immutable object.
+- **misc**: Upgrade Lexical to 0.46.0 to keep text committed after a cancelled IME composition.
+
+
+<br/>
+
+
+
+<details>
+<summary><kbd>Improvements and Fixes</kbd></summary>
+
+
+
+#### What's fixed
+
+* **release**: Preset 选项传副本，避免 conventional-changelog 修改冻结对象, closes [#253](https://github.com/lobehub/lobe-editor/issues/253) ([7397695](https://github.com/lobehub/lobe-editor/commit/7397695))
+* **release**: WriterOpts.transform 前复制 commit，避免 Cannot modify immutable object, closes [#254](https://github.com/lobehub/lobe-editor/issues/254) ([97548a6](https://github.com/lobehub/lobe-editor/commit/97548a6))
+* **misc**: Upgrade Lexical to 0.46.0 to keep text committed after a cancelled IME composition, closes [#251](https://github.com/lobehub/lobe-editor/issues/251) ([2e7722c](https://github.com/lobehub/lobe-editor/commit/2e7722c))
+
+</details>
+
+
+<div align="right">
+
+[![](https://img.shields.io/badge/-BACK_TO_TOP-151515?style=flat-square)](#readme-top)
+
+</div>
+
 ### [Version&nbsp;7.3.2](https://github.com/lobehub/lobe-editor/compare/v7.3.1...v7.3.2)
 <sup>Released on **2026-11-27**</sup>
 
