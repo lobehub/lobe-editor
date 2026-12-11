@@ -170,6 +170,7 @@
     "@types/ws": "^8.18.1",
     "@vitest/coverage-v8": "^4.1.10",
     "clean-package": "^2.2.0",
+    "conventional-changelog-gitmoji-config": "1.5.2",
     "dpdm": "^4.2.0",
     "eslint": "^10.7.0",
     "husky": "^9.1.7",
