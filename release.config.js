@@ -22,8 +22,8 @@ const plugins = (semanticRelease.plugins ?? []).map((plugin) => {
 
   const presetOptions =
     name === '@semantic-release/release-notes-generator'
-      ? { parserOpts: gitmojiPreset.parserOpts, writerOpts: gitmojiPreset.writerOpts }
-      : { parserOpts: gitmojiPreset.parserOpts };
+      ? { parserOpts: gitmojiPreset.parserOpts, writerOpts: { ...gitmojiPreset.writerOpts } }
+      : { parserOpts: { ...gitmojiPreset.parserOpts } };
 
   return [name, { ...withoutPreset, ...presetOptions }];
 });
