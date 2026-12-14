@@ -23,6 +23,7 @@ import {
 import { useLexicalEditor } from '@/editor-kernel/react';
 import PortalAnchor from '@/editor-kernel/react/PortalAnchor';
 import { useLexicalComposerContext } from '@/editor-kernel/react/react-context';
+import { useTranslation } from '@/editor-kernel/react/useTranslation';
 import { IBlockMenuService } from '@/plugins/block/service';
 
 import { TablePlugin } from '../plugin';
@@ -31,6 +32,7 @@ import { $updateDOMForSelection, type TableSelectionOutlineRect } from '../utils
 import { selectionOutlineStyles, styles } from './style';
 import TableGrips from './TableGrips';
 import TableCellResizePlugin from './TableResize';
+import TableTouchBar from './TableTouchBar';
 import type { ReactTablePluginProps } from './type';
 import { useAutoFitPastedTable } from './useAutoFitPastedTable';
 import { useScrollFocusedTableCellIntoView } from './useScrollFocusedTableCellIntoView';
@@ -52,6 +54,15 @@ export const ReactTablePlugin: FC<ReactTablePluginProps> = ({
   resizeMode = 'realtime',
 }) => {
   const [editor] = useLexicalComposerContext();
+  const t = useTranslation();
+  const touchBarLabels = useMemo(
+    () => ({
+      deleteRow: t('table.deleteRow'),
+      insertColumn: t('table.insertColumnRight'),
+      insertRow: t('table.insertRowBelow'),
+    }),
+    [t],
+  );
   const [lexicalEditor, setLexicalEditor] = useState<LexicalEditor | null>(null);
   const [selectionOutlineRect, setSelectionOutlineRect] =
     useState<TableSelectionOutlineRect | null>(null);
@@ -217,6 +228,7 @@ export const ReactTablePlugin: FC<ReactTablePluginProps> = ({
           eventEmitter={eventEmitter}
           resizeMode={resizeMode}
         />
+        <TableTouchBar editor={lexicalEditor} labels={touchBarLabels} />
         <PortalAnchor>
           {selectionOutlineStyle && (
             <div

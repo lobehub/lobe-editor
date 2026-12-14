@@ -2,7 +2,8 @@ import { createElement, type CSSProperties, type ReactNode } from 'react';
 
 import { claimHeadingSlug } from '@/utils/heading-slug';
 
-import { getListClassName, getTableWrapperClassName } from '../style';
+import { getListClassName } from '../style';
+import TableLayoutFrame from './TableLayoutFrame';
 import { parseCSSText } from './utils';
 
 const SAFE_URL_PROTOCOLS = new Set(['http:', 'https:', 'mailto:', 'sms:', 'tel:']);
@@ -235,7 +236,7 @@ export function renderBuiltinNode(
       const colWidths = toTableColWidths(node.colWidths);
 
       return (
-        <div className={getTableWrapperClassName()} key={key}>
+        <TableLayoutFrame key={key}>
           <div className="lobe-editor-table-scroll-wrapper">
             <table className="editor_table" data-lobe-table-fluid={colWidths ? undefined : 'true'}>
               {colWidths && (
@@ -248,7 +249,7 @@ export function renderBuiltinNode(
               <tbody>{children}</tbody>
             </table>
           </div>
-        </div>
+        </TableLayoutFrame>
       );
     }
     case 'tablerow': {

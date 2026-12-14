@@ -5,6 +5,7 @@ category: Plugins
 ---
 
 import DemoIndex from './demos/index.tsx?demo';
+import DemoNarrow from './demos/narrow.tsx?demo';
 import DemoScrollable from './demos/scrollable.tsx?demo';
 
 ## Introduction
@@ -24,6 +25,20 @@ A table without saved `colWidths` is fluid: it fills the text column with equal 
 The table box (its frame) extends `--lobe-table-bleed` (default `14px`) past the text column on each side, so cell text lines up with the surrounding paragraphs. A table wider than that scrolls horizontally inside the same box in the editor and in `LexicalRenderer`. Set `--lobe-table-bleed: 0` where the table must stay inside the text column (the renderer's `chat` variant does this).
 
 <Demo editable={false} of={DemoScrollable} />
+
+## Narrow Containers
+
+When a table does not fit a container narrower than `640px`, it is shown as a list: one entry per row, the first column as the entry title and the other columns stacked as `label  value`, with labels taken from the first row. The table node, its JSON and the DOM stay the same, so editing, selection, undo and collaboration work as usual; only the CSS changes. The same rule runs in the editor and in `LexicalRenderer`, measured against the table's container, not the screen.
+
+- A table fits when its saved column widths, or `120px` per column for a fluid table, fit the container.
+- Tables with merged cells, and tables with more than 6 rows whose cells are mostly numbers, stay a table with the first column pinned while scrolling sideways.
+- In an editable editor the first row stays visible above the entries as a strip of field names you can edit, and ArrowUp / ArrowDown walk through an entry's fields before moving to the next entry.
+- A small **Table view / List view** toggle on the frame's top-right switches a table that does not fit. The choice lasts until the page reloads and is never saved.
+- On touch devices, while the caret is in a table, a bar above the keyboard offers **Insert row below**, **Insert column right** and **Delete row**.
+
+The wrapper element exposes the result as `data-lobe-table-layout` (`table`, `list` or `pinned`) for custom styling.
+
+<Demo editable={false} of={DemoNarrow} />
 
 ## Core Architecture
 
@@ -221,6 +236,8 @@ The plugin includes i18n support for table-related text:
   "table.deleteColumn": "Delete column",
   "table.deleteColumns": "Delete {{count}} columns",
   "table.gripRow": "Row {{index}}",
+  "table.layoutList": "List view",
+  "table.layoutTable": "Table view",
   "table.delete": "Delete table"
 }
 ```

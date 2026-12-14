@@ -55,6 +55,8 @@ const customLocale = {
     insertRow: '插入行',
     insertRowAbove: '在上方插入行',
     insertRowBelow: '在下方插入行',
+    layoutList: '列表视图',
+    layoutTable: '表格视图',
     syncWidth: '同步到所有列',
   },
 };

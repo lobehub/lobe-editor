@@ -167,6 +167,8 @@ export default {
     insertRow: 'Insert row',
     insertRowAbove: 'Insert row above',
     insertRowBelow: 'Insert row below',
+    layoutList: 'List view',
+    layoutTable: 'Table view',
     syncWidth: 'Sync to all columns',
   },
   toc: {

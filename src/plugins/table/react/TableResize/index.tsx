@@ -343,6 +343,11 @@ export const TableCellResize = memo<TableResizeProps>(({ editor, eventEmitter, r
         return;
       }
 
+      if (target.closest('[data-lobe-table-layout="list"]')) {
+        if (activeCell) resetState();
+        return;
+      }
+
       if (targetRef.current !== target) {
         targetRef.current = target;
         const cell = getDOMCellFromTarget(target);
