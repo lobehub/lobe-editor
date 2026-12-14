@@ -6,11 +6,14 @@ export const styles = createStaticStyles(({ css, cssVar }) => ({
     z-index: 1000;
     inset-inline: 16px;
 
+    overflow-x: auto;
     display: flex;
     gap: 2px;
     align-items: center;
 
     padding: 4px;
+
+    scrollbar-width: none;
     border: 1px solid ${cssVar.colorBorderSecondary};
     border-radius: 22px;
 
@@ -21,6 +24,7 @@ export const styles = createStaticStyles(({ css, cssVar }) => ({
     cursor: pointer;
 
     display: flex;
+    flex: none;
     gap: 4px;
     align-items: center;
 
@@ -32,6 +36,8 @@ export const styles = createStaticStyles(({ css, cssVar }) => ({
 
     font-size: 13px;
     color: ${cssVar.colorText};
+
+    white-space: nowrap;
 
     background: transparent;
 

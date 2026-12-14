@@ -208,6 +208,7 @@ export const styles = createStaticStyles(
 
       .editor_table tr {
         display: block;
+        height: auto !important;
         padding-block: 12px;
         padding-inline: 14px;
         border-block-end: 1px solid ${cssVar.colorBorderSecondary};
@@ -236,6 +237,7 @@ export const styles = createStaticStyles(
 
       .editor_table .editor_table_cell > * {
         grid-column: 2;
+        margin-block: 0;
       }
 
       .editor_table .editor_table_cell::before {
@@ -275,6 +277,7 @@ export const styles = createStaticStyles(
     }
 
     &[data-lobe-table-layout='pinned'] .editor_table {
+      min-width: var(--lobe-table-min-width);
       font-variant-numeric: tabular-nums;
 
       tr > .editor_table_cell:first-child {

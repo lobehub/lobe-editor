@@ -72,6 +72,7 @@ describe('createTableLayoutController', () => {
 
     expect(wrapper.dataset.lobeTableLayout).toBe('list');
     expect(wrapper.dataset.lobeTableAuto).toBe('list');
+    expect(wrapper.style.getPropertyValue('--lobe-table-min-width')).toBe('480px');
     const cells = [...wrapper.querySelectorAll('tr:nth-child(3) td')] as HTMLElement[];
     expect(cells.map((cell) => cell.dataset.lobeTableLabel)).toEqual([
       '方案',

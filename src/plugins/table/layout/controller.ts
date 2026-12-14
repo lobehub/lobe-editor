@@ -1,4 +1,4 @@
-import { decideTableLayout, type TableLayout } from './decide';
+import { decideTableLayout, getRequiredTableWidth, type TableLayout } from './decide';
 import { readTableStats } from './stats';
 
 export type TableLayoutOverride = 'list' | 'table';
@@ -28,6 +28,8 @@ export interface TableLayoutController {
   setOverride: (override: TableLayoutOverride | null) => void;
   update: () => void;
 }
+
+const MIN_WIDTH_VAR = '--lobe-table-min-width';
 
 const DEFAULT_LABELS: TableLayoutLabels = { list: 'List view', table: 'Table view' };
 
@@ -122,6 +124,7 @@ export function createTableLayoutController(
     const stats = readTableStats(table);
     syncCellLabels(table, stats.headerLabels);
     hasLabelRow = stats.hasLabelRow;
+    wrapper.style.setProperty(MIN_WIDTH_VAR, `${getRequiredTableWidth(stats)}px`);
     const containerWidth = width >= 0 ? width : wrapper.clientWidth;
     const auto = decideTableLayout(stats, containerWidth);
     state = { auto, layout: resolveTableLayout(auto, override), override };
@@ -179,6 +182,7 @@ export function createTableLayoutController(
       delete wrapper.dataset.lobeTableAuto;
       delete wrapper.dataset.lobeTableLayout;
       delete wrapper.dataset.lobeTableLabelRow;
+      wrapper.style.removeProperty(MIN_WIDTH_VAR);
     },
     getState: () => state,
     setOverride,
