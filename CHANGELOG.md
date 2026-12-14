@@ -2,6 +2,37 @@
 
 # Changelog
 
+## [Version&nbsp;7.4.0](https://github.com/lobehub/lobe-editor/compare/v7.3.3...v7.4.0)
+<sup>Released on **2026-12-14**</sup>
+
+
+#### ✨ Features
+
+- **table**: List layout for tables in narrow containers.
+
+
+<br/>
+
+
+
+<details>
+<summary><kbd>Improvements and Fixes</kbd></summary>
+
+
+
+#### What's improved
+
+* **table**: List layout for tables in narrow containers, closes [#256](https://github.com/lobehub/lobe-editor/issues/256) ([1465e1a](https://github.com/lobehub/lobe-editor/commit/1465e1a))
+
+</details>
+
+
+<div align="right">
+
+[![](https://img.shields.io/badge/-BACK_TO_TOP-151515?style=flat-square)](#readme-top)
+
+</div>
+
 ### [Version&nbsp;7.3.3](https://github.com/lobehub/lobe-editor/compare/v7.3.2...v7.3.3)
 <sup>Released on **2026-12-11**</sup>
 
