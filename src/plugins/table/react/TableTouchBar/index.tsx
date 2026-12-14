@@ -213,8 +213,8 @@ const TableTouchBar: FC<TableTouchBarProps> = ({ editor, labels }) => {
           onPointerDown={keepFocus}
           type="button"
         >
-          <Icon size={16} />
-          {label}
+          <Icon size={18} />
+          <span className={styles.label}>{label}</span>
         </button>
       ))}
     </div>,

@@ -6,16 +6,13 @@ export const styles = createStaticStyles(({ css, cssVar }) => ({
     z-index: 1000;
     inset-inline: 16px;
 
-    overflow-x: auto;
     display: flex;
     gap: 2px;
-    align-items: center;
+    align-items: stretch;
 
     padding: 4px;
-
-    scrollbar-width: none;
     border: 1px solid ${cssVar.colorBorderSecondary};
-    border-radius: 22px;
+    border-radius: 16px;
 
     background: ${cssVar.colorBgElevated};
     box-shadow: ${cssVar.boxShadowSecondary};
@@ -24,20 +21,21 @@ export const styles = createStaticStyles(({ css, cssVar }) => ({
     cursor: pointer;
 
     display: flex;
-    flex: none;
-    gap: 4px;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 2px;
     align-items: center;
+    justify-content: center;
 
-    height: 36px;
+    min-width: 0;
+    height: 48px;
     padding-block: 0;
-    padding-inline: 10px;
+    padding-inline: 6px;
     border: 0;
-    border-radius: 18px;
+    border-radius: 12px;
 
-    font-size: 13px;
+    font-size: 11px;
     color: ${cssVar.colorText};
-
-    white-space: nowrap;
 
     background: transparent;
 
@@ -47,5 +45,11 @@ export const styles = createStaticStyles(({ css, cssVar }) => ({
   `,
   danger: css`
     color: ${cssVar.colorError};
+  `,
+  label: css`
+    overflow: hidden;
+    max-width: 100%;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   `,
 }));
