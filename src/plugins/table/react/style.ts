@@ -136,6 +136,163 @@ export const styles = createStaticStyles(
       }
     }
 
+    .lobe-editor-table-layout-toggle {
+      position: absolute;
+      z-index: 4;
+      inset-block-start: -11px;
+      inset-inline-end: 8px;
+
+      display: none;
+      gap: 2px;
+
+      padding: 2px;
+      border: 1px solid ${cssVar.colorBorderSecondary};
+      border-radius: 6px;
+
+      background: ${cssVar.colorBgContainer};
+
+      button {
+        cursor: pointer;
+
+        display: grid;
+        place-items: center;
+
+        width: 24px;
+        height: 20px;
+        padding: 0;
+        border: 0;
+        border-radius: 4px;
+
+        color: ${cssVar.colorTextTertiary};
+
+        background: transparent;
+      }
+
+      button[aria-pressed='true'] {
+        color: ${cssVar.colorText};
+        background: ${cssVar.colorFillSecondary};
+      }
+    }
+
+    &[data-lobe-table-auto='list'] .lobe-editor-table-layout-toggle,
+    &[data-lobe-table-auto='pinned'] .lobe-editor-table-layout-toggle {
+      display: flex;
+    }
+
+    &[data-lobe-table-layout='list'] {
+      .lobe-editor-table-scroll-wrapper {
+        overflow: visible;
+      }
+
+      .lobe-editor-table-scroll-indicator,
+      > .toolbar-col,
+      > .toolbar-row,
+      > .lobe-editor-table-scroll-wrapper > .toolbar-col,
+      > .lobe-editor-table-scroll-wrapper > .toolbar-row {
+        display: none;
+      }
+
+      .editor_table {
+        display: block;
+        width: 100% !important;
+        min-width: 0 !important;
+      }
+
+      .editor_table > colgroup {
+        display: none;
+      }
+
+      .editor_table > tbody {
+        display: block;
+      }
+
+      .editor_table tr {
+        display: block;
+        padding-block: 12px;
+        padding-inline: 14px;
+        border-block-end: 1px solid ${cssVar.colorBorderSecondary};
+      }
+
+      .editor_table tr:last-of-type {
+        border-block-end: 0;
+      }
+
+      .editor_table tr:first-of-type:not(:has(> td)) {
+        display: none;
+      }
+
+      .editor_table .editor_table_cell {
+        display: grid;
+        grid-template-columns: 64px minmax(0, 1fr);
+        column-gap: 12px;
+
+        width: auto !important;
+        padding: 0;
+        border: 0;
+        border-radius: 0 !important;
+
+        background-color: transparent;
+      }
+
+      .editor_table .editor_table_cell > * {
+        grid-column: 2;
+      }
+
+      .editor_table .editor_table_cell::before {
+        content: attr(data-lobe-table-label);
+
+        grid-column: 1;
+        grid-row: 1 / span 20;
+
+        font-size: 0.8125em;
+        line-height: 1.8;
+        color: ${cssVar.colorTextSecondary};
+      }
+
+      .editor_table .editor_table_cell:not([data-lobe-table-label]) {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .editor_table .editor_table_cell:not([data-lobe-table-label])::before,
+      .editor_table .editor_table_cell:first-child::before {
+        content: none;
+      }
+
+      .editor_table .editor_table_cell:not([data-lobe-table-label]) > *,
+      .editor_table .editor_table_cell:first-child > * {
+        grid-column: 1;
+      }
+
+      .editor_table .editor_table_cell:first-child {
+        grid-template-columns: minmax(0, 1fr);
+        margin-block-end: 6px;
+        font-weight: 600;
+      }
+
+      .editor_table .editor_table_cell + .editor_table_cell {
+        margin-block-start: 2px;
+      }
+    }
+
+    &[data-lobe-table-layout='pinned'] .editor_table {
+      font-variant-numeric: tabular-nums;
+
+      tr > .editor_table_cell:first-child {
+        position: sticky;
+        z-index: 1;
+        inset-inline-start: 0;
+
+        background-color: ${cssVar.colorBgContainer};
+        box-shadow: 6px 0 8px -6px color-mix(in srgb, ${cssVar.colorText} 18%, transparent);
+      }
+
+      tr:first-of-type > .editor_table_cell_header:first-child {
+        background:
+          linear-gradient(${cssVar.colorFillTertiary}, ${cssVar.colorFillTertiary}),
+          ${cssVar.colorBgContainer};
+      }
+    }
+
     code {
       word-break: break-word;
     }
