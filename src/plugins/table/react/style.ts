@@ -222,6 +222,38 @@ export const styles = createStaticStyles(
         display: none;
       }
 
+      [contenteditable='true'] &[data-lobe-table-label-row] .editor_table tr:first-of-type {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+
+        padding-block: 8px;
+        padding-inline: 14px 72px;
+
+        font-size: 0.8125em;
+        color: ${cssVar.colorTextSecondary};
+
+        background-color: ${cssVar.colorFillQuaternary};
+      }
+
+      [contenteditable='true']
+        &[data-lobe-table-label-row]
+        .editor_table
+        tr:first-of-type
+        > .editor_table_cell {
+        display: block;
+
+        min-width: 1em;
+        margin: 0;
+        padding-block: 0;
+        padding-inline: 6px;
+        border-radius: 4px !important;
+
+        font-weight: 400;
+
+        background-color: ${cssVar.colorFillTertiary};
+      }
+
       .editor_table .editor_table_cell {
         display: grid;
         grid-template-columns: 64px minmax(0, 1fr);

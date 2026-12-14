@@ -94,10 +94,15 @@ export const TablePlugin: IEditorPluginConstructor<TablePluginOptions> = class
       this.register(registerTableCommand(editor));
       this.register(registerTableColumnAlignDOM(editor));
       this.register(
-        registerTableLayout(editor, {
-          list: this.kernel.t('table.layoutList'),
-          table: this.kernel.t('table.layoutTable'),
-        }),
+        registerTableLayout(
+          editor,
+          {
+            list: this.kernel.t('table.layoutList'),
+            table: this.kernel.t('table.layoutTable'),
+          },
+          (command, listener, priority) =>
+            this.kernel.registerHighCommand(command, listener, priority),
+        ),
       );
     }
 

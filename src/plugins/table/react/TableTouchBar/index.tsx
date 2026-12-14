@@ -1,10 +1,9 @@
 'use client';
 
 import {
+  $computeTableMapSkipCellCheck,
   $deleteTableRowAtSelection,
   $findTableNode,
-  $getTableColumnIndexFromTableCellNode,
-  $getTableRowIndexFromTableCellNode,
   $isTableCellNode,
 } from '@lexical/table';
 import { $findMatchingParent } from '@lexical/utils';
@@ -21,6 +20,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   useCallback,
   useEffect,
+  useRef,
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -56,9 +56,11 @@ const readCaret = (editor: LexicalEditor): Caret | null =>
     if (!cell || !$isTableCellNode(cell)) return null;
     const table = $findTableNode(cell);
     if (!table) return null;
+    const [, cellMap] = $computeTableMapSkipCellCheck(table, cell, cell);
+    if (!cellMap) return null;
     return {
-      column: $getTableColumnIndexFromTableCellNode(cell),
-      row: $getTableRowIndexFromTableCellNode(cell),
+      column: cellMap.startColumn + cell.getColSpan() - 1,
+      row: cellMap.startRow + cell.getRowSpan() - 1,
       table: table.getKey(),
     };
   });
@@ -107,10 +109,37 @@ const useKeyboardInset = (enabled: boolean) => {
 
 const keepFocus = (event: ReactPointerEvent) => event.preventDefault();
 
+const CARET_CLEARANCE = 8;
+
+const keepCaretClearOfBar = (editor: LexicalEditor, bar: HTMLElement | null) => {
+  if (!bar) return;
+  const anchorKey = editor.getEditorState().read(() => {
+    const selection = $getSelection();
+    return $isRangeSelection(selection) ? selection.anchor.key : null;
+  });
+  const anchor = anchorKey ? editor.getElementByKey(anchorKey) : null;
+  if (!anchor) return;
+
+  const barTop = bar.getBoundingClientRect().top;
+  if (anchor.getBoundingClientRect().bottom <= barTop - CARET_CLEARANCE) return;
+
+  const previousMargin = anchor.style.scrollMarginBottom;
+  anchor.style.scrollMarginBottom = `${window.innerHeight - barTop + CARET_CLEARANCE}px`;
+  anchor.scrollIntoView?.({ block: 'nearest' });
+  anchor.style.scrollMarginBottom = previousMargin;
+};
+
 const TableTouchBar: FC<TableTouchBarProps> = ({ editor, labels }) => {
   const coarse = useCoarsePointer();
   const [caret, setCaret] = useState<Caret | null>(null);
   const inset = useKeyboardInset(coarse && !!caret);
+  const barRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!caret) return;
+    const frame = requestAnimationFrame(() => keepCaretClearOfBar(editor, barRef.current));
+    return () => cancelAnimationFrame(frame);
+  }, [caret, editor, inset]);
 
   useEffect(() => {
     if (!coarse) {
@@ -171,6 +200,7 @@ const TableTouchBar: FC<TableTouchBarProps> = ({ editor, labels }) => {
     <div
       className={styles.bar}
       contentEditable={false}
+      ref={barRef}
       role="toolbar"
       style={{ bottom: inset + KEYBOARD_GAP }}
     >
