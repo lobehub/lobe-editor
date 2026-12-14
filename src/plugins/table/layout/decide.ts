@@ -4,6 +4,7 @@ export interface TableStats {
   colCount: number;
   colWidths: number[] | null;
   hasHeaderRow: boolean;
+  hasLabelRow: boolean;
   hasMergedCells: boolean;
   headerLabels: string[];
   numericRatio: number;

@@ -6,6 +6,7 @@ const stats = (patch: Partial<TableStats> = {}): TableStats => ({
   colCount: 5,
   colWidths: null,
   hasHeaderRow: true,
+  hasLabelRow: true,
   hasMergedCells: false,
   headerLabels: ['a', 'b', 'c', 'd', 'e'],
   numericRatio: 0,

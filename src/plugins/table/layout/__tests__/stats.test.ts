@@ -31,6 +31,7 @@ describe('readTableStats', () => {
       colCount: 3,
       colWidths: null,
       hasHeaderRow: true,
+      hasLabelRow: true,
       hasMergedCells: false,
       headerLabels: ['方案', '语言', '热更新'],
       numericRatio: 0,
@@ -47,7 +48,21 @@ describe('readTableStats', () => {
     const stats = readTableStats(table);
     expect(stats.colWidths).toEqual([120, 200]);
     expect(stats.hasHeaderRow).toBe(false);
+    expect(stats.hasLabelRow).toBe(false);
     expect(stats.headerLabels).toEqual([]);
+    expect(stats.rowCount).toBe(1);
+  });
+
+  it('uses the first row as labels for Markdown tables without header cells', () => {
+    const table = build(`<table>
+      <tr><td>方案</td><td>语言</td></tr>
+      <tr><td>Flutter</td><td>Dart</td></tr>
+    </table>`);
+
+    const stats = readTableStats(table);
+    expect(stats.hasHeaderRow).toBe(false);
+    expect(stats.hasLabelRow).toBe(true);
+    expect(stats.headerLabels).toEqual(['方案', '语言']);
     expect(stats.rowCount).toBe(1);
   });
 

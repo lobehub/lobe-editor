@@ -33,6 +33,7 @@ import {
 } from './column-align';
 import { registerTableControllerMenu } from './controller-menu';
 import { isRemovedTableRowDiff, tableCellProcessor } from './helpers';
+import { registerTableLayout } from './layout';
 import { registerSingleCellTablePaste } from './single-cell-paste';
 
 export interface TablePluginOptions {
@@ -92,6 +93,12 @@ export const TablePlugin: IEditorPluginConstructor<TablePluginOptions> = class
       this.register(registerTableSelectionObserver(editor));
       this.register(registerTableCommand(editor));
       this.register(registerTableColumnAlignDOM(editor));
+      this.register(
+        registerTableLayout(editor, {
+          list: this.kernel.t('table.layoutList'),
+          table: this.kernel.t('table.layoutTable'),
+        }),
+      );
     }
 
     this.registerMarkdown();

@@ -96,6 +96,7 @@ export function createTableLayoutController(
   let width = -1;
   let frame: number | null = null;
   let state: TableLayoutState = { auto: 'table', layout: 'table', override };
+  let hasLabelRow = false;
 
   const toggle = createToggle(options.labels ?? DEFAULT_LABELS, (picked) => setOverride(picked));
   (options.toggleHost ?? wrapper).append(toggle);
@@ -105,6 +106,8 @@ export function createTableLayoutController(
 
   const render = () => {
     wrapper.dataset.lobeTableAuto = state.auto;
+    if (hasLabelRow) wrapper.dataset.lobeTableLabelRow = 'true';
+    else delete wrapper.dataset.lobeTableLabelRow;
     wrapper.dataset.lobeTableLayout = state.layout;
     for (const button of toggle.querySelectorAll<HTMLButtonElement>('button')) {
       const pressed =
@@ -118,6 +121,7 @@ export function createTableLayoutController(
     if (!table) return;
     const stats = readTableStats(table);
     syncCellLabels(table, stats.headerLabels);
+    hasLabelRow = stats.hasLabelRow;
     const containerWidth = width >= 0 ? width : wrapper.clientWidth;
     const auto = decideTableLayout(stats, containerWidth);
     state = { auto, layout: resolveTableLayout(auto, override), override };
@@ -174,6 +178,7 @@ export function createTableLayoutController(
       toggle.remove();
       delete wrapper.dataset.lobeTableAuto;
       delete wrapper.dataset.lobeTableLayout;
+      delete wrapper.dataset.lobeTableLabelRow;
     },
     getState: () => state,
     setOverride,

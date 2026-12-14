@@ -31,7 +31,8 @@ export function readTableStats(table: HTMLTableElement): TableStats {
   const firstRow = rows[0];
   const hasHeaderRow =
     !!firstRow && firstRow.cells.length > 0 && [...firstRow.cells].every(isHeaderCell);
-  const bodyRows = hasHeaderRow ? rows.slice(1) : rows;
+  const hasLabelRow = hasHeaderRow || rows.length > 1;
+  const bodyRows = hasLabelRow ? rows.slice(1) : rows;
 
   let hasMergedCells = false;
   let widestRow = 0;
@@ -63,8 +64,9 @@ export function readTableStats(table: HTMLTableElement): TableStats {
     colCount,
     colWidths: readColWidths(table),
     hasHeaderRow,
+    hasLabelRow,
     hasMergedCells,
-    headerLabels: hasHeaderRow ? [...firstRow.cells].map(normalizeCellText) : [],
+    headerLabels: hasLabelRow ? [...firstRow.cells].map(normalizeCellText) : [],
     numericRatio: filled === 0 ? 0 : numeric / filled,
     rowCount: bodyRows.length,
   };

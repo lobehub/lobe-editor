@@ -217,7 +217,7 @@ export const styles = createStaticStyles(
         border-block-end: 0;
       }
 
-      .editor_table tr:first-of-type:not(:has(> td)) {
+      &[data-lobe-table-label-row] .editor_table tr:first-of-type {
         display: none;
       }
 
