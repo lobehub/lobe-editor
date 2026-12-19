@@ -2,6 +2,37 @@
 
 # Changelog
 
+### [Version&nbsp;7.4.1](https://github.com/lobehub/lobe-editor/compare/v7.4.0...v7.4.1)
+<sup>Released on **2026-12-19**</sup>
+
+
+#### 🐛 Bug Fixes
+
+- **common**: Exit blockquotes on repeated Shift+Enter.
+
+
+<br/>
+
+
+
+<details>
+<summary><kbd>Improvements and Fixes</kbd></summary>
+
+
+
+#### What's fixed
+
+* **common**: Exit blockquotes on repeated Shift+Enter, closes [#257](https://github.com/lobehub/lobe-editor/issues/257) ([1bf7322](https://github.com/lobehub/lobe-editor/commit/1bf7322))
+
+</details>
+
+
+<div align="right">
+
+[![](https://img.shields.io/badge/-BACK_TO_TOP-151515?style=flat-square)](#readme-top)
+
+</div>
+
 ## [Version&nbsp;7.4.0](https://github.com/lobehub/lobe-editor/compare/v7.3.3...v7.4.0)
 <sup>Released on **2026-12-14**</sup>
 
