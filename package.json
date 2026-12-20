@@ -87,7 +87,7 @@
     "test": "vitest",
     "test:coverage": "vitest run --coverage  --passWithNoTests",
     "test:watch": "vitest --watch",
-    "type-check": "tsrs --noEmit",
+    "type-check": "tsrs --fast --noEmit",
     "verify:node-identity-package": "node scripts/verify-node-identity-package.mjs"
   },
   "lint-staged": {
@@ -187,7 +187,7 @@
     "semantic-release": "^25.0.9",
     "stylelint": "^17.14.1",
     "tsdown": "^0.22.14",
-    "tsrs": "0.18.0-ts7.1.0-dev.20260929",
+    "tsrs": "7.1.0",
     "tsx": "^4.23.0",
     "typescript": "^6.0.3",
     "vite": "8.1.4",
