@@ -1,5 +1,7 @@
 import type { LexicalEditor } from 'lexical';
 
+import type { DocumentPoint, RenderedRange } from './points';
+
 /**
  * Addresses a document's top-level blocks by id (`$.properties.nodeId`, else the node key),
  * whichever surface renders the document: the editor's own root, or virtualized islands that only
@@ -19,6 +21,20 @@ export interface BlockLocator {
     blockId: string,
     options?: { behavior?: ScrollBehavior; block?: 'start' | 'center' },
   ) => Promise<HTMLElement | null>;
+  /** The element blocks are laid out in: overlays (remote carets, comment marks) position against it. */
+  readonly container: HTMLElement | null;
+  /**
+   * A DOM range from `anchor` to `focus` (points of the document editor's state, as a selection
+   * or a collaboration cursor gives them), in the editor that renders them. Null when a block is
+   * not mounted, or the points are in blocks two different islands render.
+   */
+  domRange: (anchor: DocumentPoint, focus?: DocumentPoint) => RenderedRange | null;
+  /** The block's text in the document editor (`getTextContent()`), mounted or not; null for an unknown id. */
+  text: (blockId: string) => string | null;
+  /** A document point as a character offset in its top-level block's text, e.g. for a comment anchor. */
+  textOffset: (point: DocumentPoint) => { blockId: string; offset: number } | null;
+  /** A DOM range over characters [start, end) of a block's text; null when the block is not mounted. */
+  textRange: (blockId: string, start: number, end: number) => RenderedRange | null;
   /** Called after the mounted set, block heights or block order change. Returns unsubscribe. */
   subscribe: (listener: () => void) => () => void;
   /** True when a virtualized surface renders the document. */

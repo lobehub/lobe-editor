@@ -1,4 +1,5 @@
 import type { EditorRecycler } from '../core/recycler';
+import { createPointApi } from './points';
 import type { BlockLocator } from './registry';
 
 /** Frames reveal waits for a smooth scroll and the remeasurement it causes before settling. */
@@ -27,7 +28,22 @@ export function createRecyclerBlockLocator(
     if (mounted) return mounted.getBoundingClientRect().top - top;
     return controller.canvas.getBoundingClientRect().top - top + controller.blockOffset(index);
   };
+  const points = createPointApi(
+    controller.master,
+    (blockId) => controller.rows[controller.indexOf(blockId) ?? -1]?.key ?? null,
+    (blockId) => {
+      for (const slot of controller.pool.slots) {
+        const island = slot.active ? controller.islands.get(slot.id) : undefined;
+        const position = island?.ids.indexOf(blockId) ?? -1;
+        const editor = island?.kernel.getLexicalEditor();
+        if (editor && position >= 0) return { editor, position };
+      }
+      return null;
+    },
+  );
   return {
+    ...points,
+    container: content,
     virtual: true,
     element,
     editorOf: (blockId) => controller.mountedBlock(blockId)?.editor ?? null,
