@@ -21,7 +21,7 @@ import { VIRTUAL_ISLAND_TAG_PREFIX } from './document';
 import { DocumentSelection } from './document-selection';
 import { relayDocumentServices } from './document-services';
 import { bindTags } from './island';
-import { registerIslandKeys } from './keys';
+import { type CaretColumn, placeAtColumn, registerIslandKeys } from './keys';
 import type { Slot } from './layout';
 import { IslandMerge } from './merge';
 import { mergeBlocks } from './merge-blocks';
@@ -279,7 +279,13 @@ export class IslandEditing {
   }
 
   /** Mount row `index` and put the caret at its start (or end, or at `points`). */
-  focusBlock(index: number, end = false, scroll = true, points?: SelectionPoints) {
+  focusBlock(
+    index: number,
+    end = false,
+    scroll = true,
+    points?: SelectionPoints,
+    column?: CaretColumn,
+  ) {
     const { host } = this;
     if (index < 0 || index >= host.rows.length) return;
     const find = () => {
@@ -298,6 +304,7 @@ export class IslandEditing {
       this.owner = found.slot.id;
       if (points) return this.selectIn(found.slot, found.island, points);
       const position = found.island.ids.indexOf(host.rows[index].id);
+      if (column) return placeAtColumn(editor, position, column, end);
       editor.update(
         () => {
           const node = $getRoot().getChildAtIndex(position);
