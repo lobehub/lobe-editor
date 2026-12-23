@@ -100,11 +100,14 @@ describe('table observer detach guard (T-632 / Lexical #232)', () => {
       const child = $getRoot().getFirstChild();
       const tableNode = $isTableNode(child) ? (child as TableNode) : null;
       if (!tableNode) throw new Error('setup: table missing');
-      const row = tableNode.getFirstChild<TableRowNode>();
-      const firstCell = row && $isElementNode(row) ? row.getFirstChild<TableCellNode>() : null;
-      const lastRow = tableNode.getLastChild<TableRowNode>();
+      const row = tableNode.getFirstChild() as TableRowNode | null;
+      const firstCell =
+        row && $isElementNode(row) ? (row.getFirstChild() as TableCellNode | null) : null;
+      const lastRow = tableNode.getLastChild() as TableRowNode | null;
       const lastCell =
-        lastRow && $isElementNode(lastRow) ? lastRow.getLastChild<TableCellNode>() : null;
+        lastRow && $isElementNode(lastRow)
+          ? (lastRow.getLastChild() as TableCellNode | null)
+          : null;
       if (!firstCell || !lastCell) throw new Error('setup: cells missing');
       $setSelection($createTableSelectionFrom(tableNode, firstCell, lastCell));
     });

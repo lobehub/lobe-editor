@@ -91,7 +91,7 @@ describe('HeadingService', () => {
 
     editor.update(
       () => {
-        const heading = $getRoot().getFirstChildOrThrow<HeadingNode>();
+        const heading = $getRoot().getFirstChildOrThrow() as HeadingNode;
         heading.getFirstChildOrThrow().remove();
         heading.append($createTextNode('Overview'));
       },
@@ -164,7 +164,7 @@ describe('HeadingService', () => {
     service.setFolded(keys[0], true);
     expect(hiddenIndexes()).toEqual([1]);
 
-    editor.update(() => $getRoot().getLastChildOrThrow<ElementNode>().selectEnd(), {
+    editor.update(() => ($getRoot().getLastChildOrThrow() as ElementNode).selectEnd(), {
       discrete: true,
     });
 

@@ -5,6 +5,7 @@ import { $createTableSelection, $isTableNode, $isTableSelection } from '@lexical
 import { get, merge, template, templateSettings } from 'es-toolkit/compat';
 import EventEmitter from 'eventemitter3';
 import type {
+  AnyLexicalCommand,
   CommandListener,
   CommandListenerPriority,
   CommandPayloadType,
@@ -942,7 +943,7 @@ export class Kernel extends EventEmitter implements IEditorKernel {
     return service as T;
   }
 
-  dispatchCommand<TCommand extends LexicalCommand<unknown>>(
+  dispatchCommand<TCommand extends AnyLexicalCommand>(
     type: TCommand,
     payload: CommandPayloadType<TCommand>,
   ): boolean {
@@ -1004,7 +1005,7 @@ export class Kernel extends EventEmitter implements IEditorKernel {
   }
 
   private _commands: Commands = new Map();
-  private _commandsClean: Map<LexicalCommand<unknown>, () => void> = new Map();
+  private _commandsClean: Map<AnyLexicalCommand, () => void> = new Map();
 
   registerHotkey(
     hotkeyId: HotkeyId,

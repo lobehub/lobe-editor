@@ -143,7 +143,7 @@ describe('table layout in the editor', () => {
       lexical.update(
         () => {
           const table = $getRoot().getChildren().find($isTableNode)!;
-          const cell = table.getChildAtIndex<any>(row)!.getChildAtIndex(column);
+          const cell = (table.getChildAtIndex(row) as any)!.getChildAtIndex(column);
           if ($isTableCellNode(cell)) {
             if (edge === 'end') cell.selectEnd();
             else cell.selectStart();

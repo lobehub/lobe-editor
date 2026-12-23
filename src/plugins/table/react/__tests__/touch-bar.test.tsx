@@ -40,7 +40,7 @@ const tableShape = (lexical: LexicalEditor) =>
   lexical.getEditorState().read(() => {
     const table = $getRoot().getChildren().find($isTableNode)!;
     return {
-      cols: table.getFirstChildOrThrow<any>().getChildrenSize(),
+      cols: (table.getFirstChildOrThrow() as any).getChildrenSize(),
       rows: table.getChildrenSize(),
     };
   });
@@ -58,7 +58,7 @@ describe('TableTouchBar', () => {
     lexical.update(
       () => {
         const table = $getRoot().getChildren().find($isTableNode)!;
-        const row = table.getChildAtIndex<any>(rowIndex)!;
+        const row = (table.getChildAtIndex(rowIndex) as any)!;
         const cell = row.getChildAtIndex(cellIndex);
         if ($isTableCellNode(cell)) cell.selectEnd();
       },
@@ -172,8 +172,7 @@ describe('TableTouchBar', () => {
 
     const firstRow = lexical.getEditorState().read(() => {
       const table = $getRoot().getChildren().find($isTableNode)!;
-      return table
-        .getFirstChildOrThrow<any>()
+      return (table.getFirstChildOrThrow() as any)
         .getChildren()
         .map((cell: any) => cell.getTextContent());
     });

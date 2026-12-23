@@ -50,7 +50,7 @@ export function registerLinkCommand(editor: LexicalEditor) {
         const { key, text } = payload;
 
         editor.update(() => {
-          const linkNode = $getNodeByKey<LinkNode>(key);
+          const linkNode = $getNodeByKey(key) as LinkNode | null;
           if (linkNode) {
             const newLinkNode = $createLinkNode(linkNode.getURL(), { title: text });
             const textNode = $createTextNode(text);
