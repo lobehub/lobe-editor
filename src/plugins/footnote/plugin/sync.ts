@@ -135,7 +135,10 @@ export function registerFootnoteSync(
     }),
     editor.registerUpdateListener(({ editorState, dirtyElements, dirtyLeaves, tags }) => {
       const changed = dirtyElements.size > 0 || dirtyLeaves.size > 0;
-      if (!dirty && !(hasFootnotes && changed)) return;
+      // Lexical reports mutations only for an editor with a root element; one without (the
+      // document editor of a virtualized page) re-collects on every change.
+      const rootless = editor.getRootElement() === null;
+      if (!dirty && !((hasFootnotes || rootless) && changed)) return;
       dirty = false;
 
       const { normalize, state } = editorState.read(() => {
