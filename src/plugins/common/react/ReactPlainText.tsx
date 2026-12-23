@@ -66,10 +66,24 @@ const ReactPlainText = memo<ReactPlainTextProps>(
     const [editor] = useLexicalComposerContext();
     const decorators = useDecorators(editor, LexicalErrorBoundary);
 
+    const styleFontSize = style?.fontSize;
+    const styleLineHeight = style?.lineHeight;
     const cssVariables = useMemo(
       () =>
-        getCommonCSSVariables(variant, { fontSize, headerMultiple, lineHeight, marginMultiple }),
-      [variant, fontSize, headerMultiple, marginMultiple, lineHeight],
+        getCommonCSSVariables(
+          variant,
+          { fontSize, headerMultiple, lineHeight, marginMultiple },
+          { fontSize: styleFontSize, lineHeight: styleLineHeight },
+        ),
+      [
+        variant,
+        fontSize,
+        headerMultiple,
+        marginMultiple,
+        lineHeight,
+        styleFontSize,
+        styleLineHeight,
+      ],
     );
 
     const computedThemeStyles = useMemo(

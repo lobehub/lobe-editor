@@ -1,6 +1,7 @@
 import { cx } from '@lobehub/ui';
 
 import {
+  type EditorTypographyStyle,
   type EditorTypographyVariant,
   getCommonCSSVariables,
 } from '@/plugins/common/react/cssVariables';
@@ -48,9 +49,12 @@ export function getMentionClassName() {
   return cx('editor_mention', mentionStyles.mention);
 }
 
-export function getCSSVariables(variant?: EditorTypographyVariant): Record<string, string> {
+export function getCSSVariables(
+  variant?: EditorTypographyVariant,
+  style?: EditorTypographyStyle,
+): Record<string, string> {
   return {
-    ...getCommonCSSVariables(variant),
+    ...getCommonCSSVariables(variant, {}, style),
     '--lobe-table-bleed': variant === 'chat' ? '0px' : '14px',
   };
 }

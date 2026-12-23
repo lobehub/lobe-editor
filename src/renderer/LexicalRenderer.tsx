@@ -61,7 +61,10 @@ export function LexicalRenderer({
     return result;
   }, [value, overrides, extraNodes, renderContext, variant]);
 
-  const cssVars = getCSSVariables(variant);
+  const cssVars = getCSSVariables(variant, {
+    fontSize: style?.fontSize,
+    lineHeight: style?.lineHeight,
+  });
 
   // Mirrors Editor's structure: outer div (flex column + CSS vars + theme rules)
   // → inner div (block, allows normal margin collapse like contentEditable)
