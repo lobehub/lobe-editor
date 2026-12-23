@@ -23,6 +23,8 @@ export const TEXT_KEY = '#text';
 export type Props = Record<string, unknown>;
 
 export interface PullAudit {
+  /** The children each pulled parent was given, to catch a transform that swapped one. */
+  children: Map<NodeKey, NodeKey[]>;
   parents: Map<NodeKey, number>;
   textParents: Map<NodeKey, NodeKey>;
   texts: Map<NodeKey, string>;

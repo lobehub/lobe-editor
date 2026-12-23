@@ -26,7 +26,12 @@ export function createPusher(
   editor: LexicalEditor,
   doc: LoroDoc,
   getCommitMessage: () => string | undefined,
+  getCommitOrigin: () => string | undefined = () => undefined,
 ) {
+  const commit = () => {
+    const origin = getCommitOrigin();
+    doc.commit({ message: getCommitMessage(), ...(origin === undefined ? {} : { origin }) });
+  };
   const {
     alive,
     deleteLoroSubtree,
@@ -159,7 +164,7 @@ export function createPusher(
 
   const pushFull = () => {
     editor.getEditorState().read($pushFullInRead);
-    doc.commit({ message: getCommitMessage() });
+    commit();
   };
 
   const $syncDirectChildren = (
@@ -413,7 +418,7 @@ export function createPusher(
       }
     });
 
-    doc.commit({ message: getCommitMessage() });
+    commit();
   };
 
   return { pushFull, pushIncremental };
