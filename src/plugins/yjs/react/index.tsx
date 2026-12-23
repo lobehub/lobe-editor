@@ -2,11 +2,11 @@
 
 import {
   type ExcludedProperties,
-  type SyncCursorPositionsFn,
-  type UserState,
   initLocalState,
   setLocalStateFocus,
   syncCursorPositions,
+  type SyncCursorPositionsFn,
+  type UserState,
 } from '@lexical/yjs';
 import { BLUR_COMMAND, COMMAND_PRIORITY_EDITOR, FOCUS_COMMAND, type LexicalEditor } from 'lexical';
 import type { FC, RefObject } from 'react';
