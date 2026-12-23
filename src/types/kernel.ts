@@ -436,6 +436,13 @@ export interface IEditorPlugin<IConfig> {
  */
 export interface IEditorPluginConstructor<IConfig> {
   readonly pluginName: string; // Plugin name, must be unique
+  /**
+   * How the virtualized surface treats the plugin. Unset: every island editor gets a copy.
+   * `'exclude'`: only the document editor runs it (it owns a service or state outside the
+   * editor that one copy should hold). `'unsupported'`: the virtualized surface falls back to
+   * the standard surface while the document editor has it (collaboration bindings).
+   */
+  readonly virtualIsland?: 'exclude' | 'unsupported';
   new (kernel: IEditorKernel, config?: IConfig): IEditorPlugin<IConfig>;
 }
 

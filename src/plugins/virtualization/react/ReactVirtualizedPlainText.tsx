@@ -1,20 +1,33 @@
 'use client';
 
 import { cx } from '@lobehub/ui';
-import { memo, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 
 import Editor, { EDITOR_THEME_KEY } from '@/editor-kernel';
 import { useLexicalComposerContext } from '@/editor-kernel/react/react-context';
 import { CommonPlugin } from '@/plugins/common/plugin';
+import { ReactEditorContent, ReactPlainText } from '@/plugins/common/react';
 import { getMarkdownThemeStyles, styles as commonStyles } from '@/plugins/common/react/style';
 import { MarkdownPlugin } from '@/plugins/markdown/plugin';
 import type { IEditor, IEditorKernel } from '@/types';
+import { createDebugLogger } from '@/utils/debug';
 
 import { EditorRecycler } from '../core/recycler';
 import { createRecyclerBlockLocator, type RecyclerBlockLocator } from '../locator/recycler-locator';
 import { registerBlockLocator } from '../locator/registry';
 import type { EditorVirtualizationOptions } from '../types';
+import { islandPlugins, unsupportedPlugins } from './islandPlugins';
 import { IslandSlot } from './IslandSlot';
+import { ReactBlockLocatorPlugin } from './ReactBlockLocatorPlugin';
 import { styles } from './style';
 import type { ReactVirtualizedPlainTextProps } from './type';
 
@@ -22,6 +35,7 @@ type RecyclerState =
   { controller: EditorRecycler; locator: RecyclerBlockLocator } | { error: string };
 
 const DEFAULT_DOCUMENT_OPTIONS = { keepId: true };
+const logger = createDebugLogger('plugin', 'virtualization');
 
 /**
  * An island kernel with the document editor's plugins and configs. It translates through the
@@ -33,7 +47,7 @@ const DEFAULT_DOCUMENT_OPTIONS = { keepId: true };
 function islandFactory(master: IEditor) {
   return () => {
     const island = Editor.createEditor();
-    island.registerPlugins((master as IEditorKernel).getPlugins());
+    island.registerPlugins(islandPlugins((master as IEditorKernel).getPlugins()));
     island.t = ((key, params) => master.t(key, params)) as IEditor['t'];
     island.on('initialized', () => {
       const own = island.getTheme() as Record<string, unknown>;
@@ -70,13 +84,9 @@ function Contents({
   );
 }
 
-/**
- * Read-only surface for long documents: the editor in context keeps the whole document without
- * DOM, and only the top-level blocks near the viewport are mounted, each in a recycled island
- * editor. Use it inside `ReactEditor` in place of `ReactPlainText` (see `shouldVirtualize`).
- */
-const ReactVirtualizedPlainText = memo<ReactVirtualizedPlainTextProps>(
+const VirtualSurface = memo<ReactVirtualizedPlainTextProps & { onFallback: () => void }>(
   ({
+    onFallback,
     className,
     content,
     documentOptions = DEFAULT_DOCUMENT_OPTIONS,
@@ -131,6 +141,14 @@ const ReactVirtualizedPlainText = memo<ReactVirtualizedPlainTextProps>(
 
     useEffect(() => {
       const canvas = canvasRef.current!;
+      // Plugin components register in layout effects, so all are known here, before the
+      // document editor is initialized without DOM.
+      const unsupported = unsupportedPlugins(editor);
+      if (unsupported.length > 0 && !editor.getLexicalEditor()) {
+        logger.warn(`Standard surface instead: ${unsupported.join(', ')} cannot run virtualized`);
+        onFallback();
+        return;
+      }
       if (!editor.getLexicalEditor()) {
         // The document editor never gets a root element: it holds the tree, islands render it.
         editor.initNodeEditor();
@@ -158,7 +176,7 @@ const ReactVirtualizedPlainText = memo<ReactVirtualizedPlainTextProps>(
         Reflect.deleteProperty(canvas, 'virtualEditor');
         setRecycler(null);
       };
-    }, [editor, options]);
+    }, [editor, onFallback, options]);
 
     const controller = recycler && 'controller' in recycler ? recycler.controller : null;
     const locator = recycler && 'locator' in recycler ? recycler.locator : null;
@@ -183,6 +201,39 @@ const ReactVirtualizedPlainText = memo<ReactVirtualizedPlainTextProps>(
     );
   },
 );
+
+VirtualSurface.displayName = 'VirtualSurface';
+
+/**
+ * Read-only surface for long documents: the editor in context keeps the whole document without
+ * DOM, and only the top-level blocks near the viewport are mounted, each in a recycled island
+ * editor. Use it inside `ReactEditor` in place of `ReactPlainText` (see `shouldVirtualize`).
+ *
+ * Falls back to the standard read-only surface when the document editor has a plugin marked
+ * `virtualIsland: 'unsupported'` (YjsPlugin).
+ */
+const ReactVirtualizedPlainText = memo<ReactVirtualizedPlainTextProps>((props) => {
+  const [editor] = useLexicalComposerContext();
+  const [fallback, setFallback] = useState(() => unsupportedPlugins(editor).length > 0);
+  const onFallback = useCallback(() => setFallback(true), []);
+  if (!fallback) return <VirtualSurface {...props} onFallback={onFallback} />;
+  const { className, content, markdownOption, style, theme, type = 'json', variant } = props;
+  return (
+    <>
+      <ReactPlainText
+        className={className}
+        editable={false}
+        markdownOption={markdownOption}
+        style={style}
+        theme={theme}
+        variant={variant}
+      >
+        <ReactEditorContent content={content} type={type} />
+      </ReactPlainText>
+      <ReactBlockLocatorPlugin />
+    </>
+  );
+});
 
 ReactVirtualizedPlainText.displayName = 'ReactVirtualizedPlainText';
 
