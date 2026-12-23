@@ -262,6 +262,8 @@ export function createBindingState(tree: LoroTree) {
     link,
     normalizedParentIds,
     pendingLocalSyncParents,
+    /** Nodes the current pull created or re-read from Loro data. */
+    pulledKeys: new Set<NodeKey>(),
     readBaseline,
     synced,
     syncedText,

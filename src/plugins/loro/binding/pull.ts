@@ -24,7 +24,11 @@ import {
   TREE_NAME,
 } from './state';
 
-export function createPuller(s: BindingState, editor: LexicalEditor, afterPull?: () => void) {
+export function createPuller(
+  s: BindingState,
+  editor: LexicalEditor,
+  afterPull?: (pulledKeys: ReadonlySet<NodeKey>) => void,
+) {
   const {
     $unlinkLexicalSubtree,
     alive,
@@ -92,7 +96,9 @@ export function createPuller(s: BindingState, editor: LexicalEditor, afterPull?:
     );
     if (!nested) {
       s.activePullAudit = null;
-      afterPull?.();
+      const pulled = s.pulledKeys;
+      s.pulledKeys = new Set();
+      afterPull?.(pulled);
     }
   };
 
@@ -386,7 +392,9 @@ export function createPuller(s: BindingState, editor: LexicalEditor, afterPull?:
     );
     if (!nested) {
       s.activePullAudit = null;
-      afterPull?.();
+      const pulled = s.pulledKeys;
+      s.pulledKeys = new Set();
+      afterPull?.(pulled);
     }
   };
 

@@ -44,8 +44,11 @@ export interface LoroBinding {
 export interface LoroBindingOptions {
   agentLiveWindowSeconds?: number;
   commitMessage?: string;
-  /** Called after a remote change has been read into the editor and committed. */
-  onPull?: () => void;
+  /**
+   * Called after a remote change has been read into the editor and committed, with the
+   * nodes it created or re-read from Loro data.
+   */
+  onPull?: (pulledKeys: ReadonlySet<NodeKey>) => void;
 }
 
 export function createLoroBinding(
@@ -64,7 +67,9 @@ export function createLoroBinding(
     () => options.commitMessage,
     () => commitOrigin,
   );
-  const { pullFull, pullIncremental } = createPuller(s, editor, () => options.onPull?.());
+  const { pullFull, pullIncremental } = createPuller(s, editor, (pulled) =>
+    options.onPull?.(pulled),
+  );
 
   let capturing = false;
   let paused = 0;
