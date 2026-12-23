@@ -249,7 +249,6 @@ export class IslandEditing {
     { dirtyElements, dirtyLeaves, editorState, tags }: UpdateListenerPayload,
   ) {
     if (island.loading || !island.ids.length || tags.has(BIND_TAG)) return;
-    if (island.ids.length > 1) this.merge.queueSplit(slot);
     if (dirtyElements.size || dirtyLeaves.size) {
       const children = editorState.toJSON().root.children as SerializedBlock[];
       if (JSON.stringify(children) !== island.data) {
@@ -258,6 +257,9 @@ export class IslandEditing {
           this.local.set(island.ids[0], { base: island.data, data: children });
       }
     }
+    // After the write-back: Enter adds a row (and its id) to this island, which splits off before
+    // the next keystroke rather than during it.
+    if (island.ids.length > 1) this.merge.queueSplit(slot);
     if (this.editable && !tags.has(VIRTUAL_SELECTION_TAG)) this.mirrorSelection(slot, island);
   }
 

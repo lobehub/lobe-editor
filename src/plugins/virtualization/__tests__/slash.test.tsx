@@ -10,11 +10,12 @@ import {
   $setSelection,
   COMMAND_PRIORITY_CRITICAL,
   KEY_ARROW_DOWN_COMMAND,
+  INSERT_PARAGRAPH_COMMAND,
   KEY_DOWN_COMMAND,
 } from 'lexical';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import Editor from '@/editor-kernel';
 import { ReactEditor } from '@/editor-kernel/react/react-editor';
@@ -135,5 +136,76 @@ describe('slash menu on the virtualized surface', () => {
         return $isRangeSelection(selection) ? selection.anchor.offset : -1;
       });
     expect(caret).toBe(7);
+  });
+
+  it('opens for a "/" typed right after Enter, in the row Enter made', async () => {
+    // As in a browser, putting the DOM selection where Lexical has it makes no further update
+    // (jsdom's selectionchange would make one, which hid this).
+    const quiet = (event: Event) => event.stopImmediatePropagation();
+    document.addEventListener('selectionchange', quiet, true);
+    onTestFinished(() => document.removeEventListener('selectionchange', quiet, true));
+    const events: string[] = [];
+    const kernel = Editor.createEditor() as IEditorKernel;
+    kernel.registerPlugin(SlashPlugin, {
+      slashOptions: [{ items: [{ key: 'h1', label: 'Heading 1' }], trigger: '/' }],
+      triggerClose: () => events.push('close'),
+      triggerOpen: () => events.push('open'),
+    });
+    const root = createRoot(layout.viewport.appendChild(document.createElement('div')));
+    roots.push(root);
+    await act(async () =>
+      root.render(
+        <ReactEditor editor={kernel}>
+          <ReactVirtualizedPlainText
+            content={documentJson(30)}
+            editable
+            estimateBlockHeight={() => 100}
+            overscan={0}
+            preserveCapacity={0}
+            scrollContainer={layout.viewport}
+          />
+        </ReactEditor>,
+      ),
+    );
+    for (let i = 0; i < 50 && !getBlockLocator(kernel.getLexicalEditor()); i++) await settle(10);
+    await settle();
+    const master = kernel.getLexicalEditor()!;
+    const island = getBlockLocator(master)!.editorOf('b1')!;
+    island.getRootElement()!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    await act(() => {
+      island.update(
+        () => {
+          const text = ($getRoot().getFirstChild() as any).getFirstDescendant();
+          const selection = $createRangeSelection();
+          selection.anchor.set(text.getKey(), text.getTextContentSize(), 'text');
+          selection.focus.set(text.getKey(), text.getTextContentSize(), 'text');
+          $setSelection(selection);
+        },
+        { discrete: true },
+      );
+    });
+    await act(() => {
+      island.dispatchCommand(INSERT_PARAGRAPH_COMMAND, undefined);
+    });
+    await settle();
+    // The island splits back to one row before the next keystroke (in a browser no further update
+    // arrives until the user types, and a split during the "/" update closed the menu).
+    expect(island.read(() => $getRoot().getChildrenSize())).toBe(1);
+    // The row Enter made: wherever it is mounted, the "/" goes to the editor holding the caret.
+    const id = (master.getEditorState().toJSON().root.children[2] as any).$.properties.nodeId;
+    const target = getBlockLocator(master)!.editorOf(id)!;
+    events.length = 0;
+    target.dispatchCommand(KEY_DOWN_COMMAND, new KeyboardEvent('keydown', { key: '/' }));
+    await act(() => {
+      target.update(
+        () => {
+          const selection = $getSelection();
+          if ($isRangeSelection(selection)) selection.insertText('/');
+        },
+        { discrete: true },
+      );
+    });
+    await settle();
+    expect(events.at(-1)).toBe('open');
   });
 });
