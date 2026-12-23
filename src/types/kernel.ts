@@ -311,6 +311,11 @@ export interface IEditorKernel extends IEditor {
    * Clone the current editor kernel instance
    */
   cloneNodeEditor(): IEditorKernel;
+  /**
+   * The registered plugins with their configs, in registration order: enough to build another
+   * kernel with the same plugins (virtualization islands do).
+   */
+  getPlugins(): Array<IPlugin>;
   emit<T extends keyof IKernelEventMap>(event: T, params: Parameters<IKernelEventMap[T]>[0]): void;
   /**
    * Get editor Node decorator for specific Node rendering

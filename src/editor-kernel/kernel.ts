@@ -118,6 +118,10 @@ export class Kernel extends EventEmitter implements IEditorKernel {
     return this.historyState;
   }
 
+  getPlugins(): Array<IPlugin> {
+    return this.plugins.map((plugin) => [plugin, this.pluginsConfig.get(plugin)]);
+  }
+
   isEditable(): boolean {
     return this.editor?.isEditable() || false;
   }
