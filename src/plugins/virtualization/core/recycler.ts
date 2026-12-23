@@ -1,6 +1,7 @@
 import {
   $getRoot,
   $isElementNode,
+  CLEAR_HISTORY_COMMAND,
   type LexicalEditor,
   type LexicalNode,
   type SerializedEditorState,
@@ -327,6 +328,8 @@ export class EditorRecycler {
     setEditorStateAsStored(editor, editor.parseEditorState(rootJson([row.data])), {
       tag: VIRTUAL_BIND_TAG,
     });
+    // A bind is not an edit: the island's undo stack would otherwise keep every state it showed.
+    editor.dispatchCommand(CLEAR_HISTORY_COMMAND, undefined);
     this.queueMeasure();
   }
 
@@ -365,6 +368,8 @@ export class EditorRecycler {
     setEditorStateAsStored(editor, editor.parseEditorState(rootJson([EMPTY_BLOCK])), {
       tag: VIRTUAL_BIND_TAG,
     });
+    // A bind is not an edit: the island's undo stack would otherwise keep every state it showed.
+    editor.dispatchCommand(CLEAR_HISTORY_COMMAND, undefined);
   }
 
   attach(slot: Slot, element: HTMLElement | null) {

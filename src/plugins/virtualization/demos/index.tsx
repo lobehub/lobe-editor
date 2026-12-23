@@ -12,7 +12,15 @@ import {
 } from '@lobehub/editor';
 import { useEditor } from '@lobehub/editor/react';
 import { Button, Flexbox, Input, Text } from '@lobehub/ui';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
 const BLOCKS = 2000;
 
@@ -20,6 +28,8 @@ function buildMarkdown() {
   const blocks: string[] = [];
   for (let i = 0; i < BLOCKS; i++) {
     if (i % 100 === 0) blocks.push(`## Section ${i / 100 + 1}`);
+    else if (i % 100 === 1)
+      blocks.push(`- Item ${i}.a\n  - Item ${i}.a.1\n  - Item ${i}.a.2\n- Item ${i}.b`);
     else if (i % 37 === 0) blocks.push(`- Item ${i}.a\n- Item ${i}.b\n- Item ${i}.c`);
     else if (i % 53 === 0) blocks.push(`> Quote ${i}: long documents only mount what you can see.`);
     else if (i % 71 === 0) blocks.push('---');
@@ -39,11 +49,39 @@ const isStandard = () =>
   typeof window !== 'undefined' &&
   new URLSearchParams(window.location.search).get('mode') === 'standard';
 
+const BLOCK_SELECTOR = '[data-virtual-editor-content] > *, [data-lexical-editor] > *';
+
+/**
+ * Performance marks for comparing the surfaces: `lobe-editor-demo:render` when the demo first
+ * renders, `lobe-editor-demo:first-content` when the first block is in the page, and
+ * `lobe-editor-demo:first-frame` at the next frame after it (the main thread was free to paint).
+ */
+function useFirstContentMarks(scrollRef: { current: HTMLDivElement | null }) {
+  useState(() => performance.mark('lobe-editor-demo:render'));
+  useLayoutEffect(() => {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    let done = false;
+    const check = () => {
+      if (done || !scroller.querySelector(BLOCK_SELECTOR)) return;
+      done = true;
+      observer.disconnect();
+      performance.mark('lobe-editor-demo:first-content');
+      requestAnimationFrame(() => performance.mark('lobe-editor-demo:first-frame'));
+    };
+    const observer = new MutationObserver(check);
+    observer.observe(scroller, { childList: true, subtree: true });
+    check();
+    return () => observer.disconnect();
+  }, [scrollRef]);
+}
+
 export default () => {
   const [standard] = useState(isStandard);
   const editor = useEditor();
   const markdown = useMemo(buildMarkdown, []);
   const scrollRef = useRef<HTMLDivElement>(null);
+  useFirstContentMarks(scrollRef);
   const [mounted, setMounted] = useState(0);
   const [query, setQuery] = useState('');
   const subscribeInit = useCallback(
@@ -62,11 +100,7 @@ export default () => {
   useEffect(() => {
     const scroller = scrollRef.current;
     if (!scroller) return;
-    const count = () =>
-      setMounted(
-        scroller.querySelectorAll('[data-virtual-editor-content] > *, [data-lexical-editor] > *')
-          .length,
-      );
+    const count = () => setMounted(scroller.querySelectorAll(BLOCK_SELECTOR).length);
     const stop = locator?.subscribe(count);
     count();
     scroller.addEventListener('scroll', count, { passive: true });
