@@ -12,14 +12,21 @@ export const styles = createStaticStyles(({ css, cssVar }) => ({
     width: 100%;
 
     /*
-     * Each island holds one block, so it is its root's first and last child: put back the margins
-     * the document flow gives a paragraph between its siblings.
+     * Each island holds one block, so it is its root's first and last child. The document layout
+     * reads data-document-first / -last / data-after-heading instead (documentScope.ts); the chat
+     * layout's paragraph rules are put back here.
      */
-    [data-virtual-editor-content] > p:not([data-document-first]) {
+    [data-lobe-editor-variant='chat']
+      &
+      [data-virtual-editor-content]
+      > p:not([data-document-first]) {
       margin-block-start: calc(var(--lobe-markdown-margin-multiple) * 0.5em);
     }
 
-    [data-virtual-editor-content] > p:not([data-document-last]) {
+    [data-lobe-editor-variant='chat']
+      &
+      [data-virtual-editor-content]
+      > p:not([data-document-last]) {
       margin-block-end: calc(var(--lobe-markdown-margin-multiple) * 0.5em);
     }
 

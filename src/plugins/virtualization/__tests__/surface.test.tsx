@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Editor from '@/editor-kernel';
 import { ReactEditor } from '@/editor-kernel/react/react-editor';
 import { useTranslation } from '@/editor-kernel/react/useTranslation';
+import { ReactEditorContent, ReactPlainText } from '@/plugins/common/react';
 import { HRPlugin } from '@/plugins/hr/plugin';
 import type { IEditor } from '@/types';
 
@@ -328,6 +329,45 @@ describe('virtualized read-only surface', () => {
     expect(locator.element('b0')).not.toBeNull();
     expect(locator.element('b5')).not.toBeNull();
     expect(locator.element('b2')).toBeNull();
+  });
+
+  it('uses the standard surface typography: the same root class, variables and variant attribute', async () => {
+    await render({ blocks: 10 });
+    const virtualRoot =
+      document.querySelector('[data-virtual-editor]')!.parentElement!.parentElement!;
+    const standardHost = document.body.appendChild(document.createElement('div'));
+    const standard = createRoot(standardHost);
+    roots.push(standard);
+    await act(async () =>
+      standard.render(
+        <ReactEditor editor={Editor.createEditor()}>
+          <ReactPlainText editable={false}>
+            <ReactEditorContent content={documentJson(1)} type="json" />
+          </ReactPlainText>
+        </ReactEditor>,
+      ),
+    );
+    const standardRoot = standardHost.firstElementChild as HTMLElement;
+    expect(virtualRoot.getAttribute('data-lobe-editor-variant')).toBe('document');
+    expect(virtualRoot.className).toBe(standardRoot.className);
+    expect(virtualRoot.getAttribute('style')).toBe(standardRoot.getAttribute('style'));
+  });
+
+  it('marks first, last and after-heading blocks so sibling rules work inside one-block islands', async () => {
+    const doc = documentJson(6);
+    doc.root.children[2] = {
+      ...doc.root.children[2],
+      tag: 'h2',
+      type: 'heading',
+    } as never;
+    const { locator } = await render({ document: doc });
+    expect(locator.element('b0')?.hasAttribute('data-document-first')).toBe(true);
+    expect(locator.element('b1')?.hasAttribute('data-document-first')).toBe(false);
+    expect(locator.element('b5')?.hasAttribute('data-document-last')).toBe(true);
+    expect(locator.element('b4')?.hasAttribute('data-document-last')).toBe(false);
+    expect(locator.element('b3')?.hasAttribute('data-after-heading')).toBe(true);
+    expect(locator.element('b2')?.hasAttribute('data-after-heading')).toBe(false);
+    expect(locator.element('b4')?.hasAttribute('data-after-heading')).toBe(false);
   });
 
   it('follows the document editor: a new document rebinds the mounted islands', async () => {

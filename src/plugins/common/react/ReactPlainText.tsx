@@ -1,6 +1,5 @@
 'use client';
 
-import { cx } from '@lobehub/ui';
 import { COMMAND_PRIORITY_EDITOR, KEY_DOWN_COMMAND } from 'lexical';
 import {
   Children,
@@ -21,8 +20,7 @@ import { useDecorators } from '@/editor-kernel/react/useDecorators';
 import { MarkdownPlugin } from '@/plugins/markdown/plugin';
 
 import { CommonPlugin } from '../plugin';
-import { getCommonCSSVariables } from './cssVariables';
-import { getEditorVariantAttribute } from './documentScope';
+import { getEditorRootProps } from './editorRoot';
 import HeadingActions from './HeadingActions';
 import Placeholder from './Placeholder';
 import { getMarkdownThemeStyles, styles } from './style';
@@ -66,24 +64,15 @@ const ReactPlainText = memo<ReactPlainTextProps>(
     const [editor] = useLexicalComposerContext();
     const decorators = useDecorators(editor, LexicalErrorBoundary);
 
-    const styleFontSize = style?.fontSize;
-    const styleLineHeight = style?.lineHeight;
-    const cssVariables = useMemo(
+    const rootProps = useMemo(
       () =>
-        getCommonCSSVariables(
+        getEditorRootProps({
+          className,
+          style,
+          theme: { fontSize, headerMultiple, lineHeight, marginMultiple },
           variant,
-          { fontSize, headerMultiple, lineHeight, marginMultiple },
-          { fontSize: styleFontSize, lineHeight: styleLineHeight },
-        ),
-      [
-        variant,
-        fontSize,
-        headerMultiple,
-        marginMultiple,
-        lineHeight,
-        styleFontSize,
-        styleLineHeight,
-      ],
+        }),
+      [className, style, variant, fontSize, headerMultiple, marginMultiple, lineHeight],
     );
 
     const computedThemeStyles = useMemo(
@@ -248,14 +237,7 @@ const ReactPlainText = memo<ReactPlainTextProps>(
     };
 
     return (
-      <div
-        className={cx(styles.root, isChat ? styles.variant : styles.documentVariant, className)}
-        data-lobe-editor-variant={getEditorVariantAttribute(variant)}
-        style={{
-          ...cssVariables,
-          ...style,
-        }}
-      >
+      <div {...rootProps}>
         <div
           className={styles.editorContent}
           contentEditable={editable ?? true}
