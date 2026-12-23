@@ -4,7 +4,8 @@ import { $getNodeByKey, type EditorState, type LexicalEditor, type LexicalNode }
 import { KernelPlugin } from '@/editor-kernel/plugin';
 import type { IEditorKernel, IEditorPlugin, IEditorPluginConstructor } from '@/types';
 
-import { ITocService, TocPluginOptions, TocService } from '../service';
+import type { TocPluginOptions} from '../service';
+import { ITocService, TocService } from '../service';
 
 function $hasHeadingAncestor(node: LexicalNode | null) {
   let current: LexicalNode | null = node;
@@ -52,6 +53,8 @@ export const TocPlugin: IEditorPluginConstructor<TocPluginOptions> = class
   implements IEditorPlugin<TocPluginOptions>
 {
   static pluginName = 'TocPlugin';
+  // The TOC service reads the document editor; island copies would index single blocks.
+  static virtualIsland = 'exclude' as const;
 
   public service: TocService;
 

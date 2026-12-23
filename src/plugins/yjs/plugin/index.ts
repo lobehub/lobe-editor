@@ -52,6 +52,9 @@ export const YjsPlugin: IEditorPluginConstructor<YjsPluginOptions> = class
   implements IEditorPlugin<YjsPluginOptions>
 {
   static pluginName = 'YjsPlugin';
+  // An island holds one block: its own binding to the shared doc would sync that slice back as
+  // the whole document. Virtualized collaboration comes with the Loro binding (P3).
+  static virtualIsland = 'unsupported' as const;
 
   private bootstrapCurrentEditorState: (() => void) | null = null;
   private docMap = new Map<string, Doc>();

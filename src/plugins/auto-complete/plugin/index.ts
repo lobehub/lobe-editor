@@ -55,6 +55,8 @@ export const AutoCompletePlugin: IEditorPluginConstructor<AutoCompletePluginOpti
   implements IEditorPlugin<AutoCompletePluginOptions>
 {
   static pluginName = 'AutoCompletePlugin';
+  // Requests completions from the host; read-only islands never need them.
+  static virtualIsland = 'exclude' as const;
 
   private logger = createDebugLogger('plugin', 'auto-complete');
   private lastCursorPosition: { key: string; offset: number; type: string } | null = null;
