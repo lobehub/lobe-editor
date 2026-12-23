@@ -211,6 +211,7 @@ export class IslandEditing {
     }
     if (editor.isComposing()) {
       island.data = shown;
+      island.rows = undefined;
       island.deferred = true;
       return;
     }

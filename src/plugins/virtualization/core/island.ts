@@ -36,6 +36,8 @@ export interface Island {
   loading: boolean;
   /** Cleanups of the listeners the recycler registered on the island editor. */
   release: Array<() => void>;
+  /** The document rows last bound (or confirmed current): unchanged rows skip the comparison. */
+  rows?: DocumentRow[];
   /** The last document change was this island's own write-back: its content is already current. */
   source: boolean;
 }
@@ -108,6 +110,15 @@ export function bindIsland(host: EditorRecycler, slot: Slot) {
     .map((id) => host.rows[host.indices.get(id) ?? -1])
     .filter((row): row is DocumentRow => !!row);
   if (!rows.length) return;
+  // The document keeps a row object while its block is unchanged: no need to serialize it again.
+  if (
+    !rebound &&
+    !island.deferred &&
+    island.rows?.length === rows.length &&
+    rows.every((row, i) => row === island.rows![i])
+  )
+    return;
+  island.rows = rows;
   const data = JSON.stringify(rows.map((row) => row.data));
   // The island's own write-back: its content is current, unless it holds back a document change
   // until its IME composition ends (then island.data is what it shows, and the change binds later).
@@ -183,6 +194,7 @@ export function unbindIsland(host: EditorRecycler, slot: Slot) {
   if (!island || !editor || !island.ids.length) return;
   island.ids = [];
   island.data = '';
+  island.rows = undefined;
   island.loading = true;
   try {
     setEditorStateAsStored(editor, editor.parseEditorState(rootJson([EMPTY_BLOCK])), {
