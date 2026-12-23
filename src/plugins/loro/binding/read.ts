@@ -59,6 +59,7 @@ export function createReader(s: BindingState) {
   const readNode = (treeNode: LoroTreeNode): LexicalNode => {
     const node = readNodeUnsynced(treeNode);
     const key = node.getKey();
+    s.pulledKeys.add(key);
     synced.set(key, nodeProps(node));
     if ($isTextNode(node)) syncedText.set(key, node.getTextContent());
     return node;

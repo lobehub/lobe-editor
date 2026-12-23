@@ -3,6 +3,7 @@ import {
   createCommand,
   type LexicalCommand,
   type LexicalEditor,
+  type NodeKey,
 } from 'lexical';
 import { LoroDoc } from 'loro-crdt';
 
@@ -121,8 +122,8 @@ export const LoroPlugin: IEditorPluginConstructor<LoroPluginOptions> = class
       get commitMessage() {
         return typeof commitMessage === 'function' ? commitMessage() : commitMessage;
       },
-      onPull: () => {
-        if (binding) reconcileLoroNodeIds(editor, binding);
+      onPull: (pulledKeys: ReadonlySet<NodeKey>) => {
+        if (binding) reconcileLoroNodeIds(editor, binding, pulledKeys);
       },
     };
 

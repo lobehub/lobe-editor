@@ -1,4 +1,10 @@
-import { $getRoot, $isElementNode, type LexicalEditor, type LexicalNode } from 'lexical';
+import {
+  $getRoot,
+  $isElementNode,
+  type LexicalEditor,
+  type LexicalNode,
+  type NodeKey,
+} from 'lexical';
 
 import {
   $clearNodeId,
@@ -36,7 +42,12 @@ const storedNodeId = (binding: LoroBinding, node: LexicalNode): string | undefin
  * pull never writes it back. Here the Loro TreeID decides instead: it is the same on
  * every peer, so all of them compute and write the same repair, which merges cleanly.
  */
-export function reconcileLoroNodeIds(editor: LexicalEditor, binding: LoroBinding): void {
+export function reconcileLoroNodeIds(
+  editor: LexicalEditor,
+  binding: LoroBinding,
+  /** The nodes a pull touched; checks every node when omitted. */
+  pulledKeys?: ReadonlySet<NodeKey>,
+): void {
   const issues = editor.getEditorState().read(
     () => {
       const policy = $getNodeIdentityPolicy();
@@ -44,9 +55,13 @@ export function reconcileLoroNodeIds(editor: LexicalEditor, binding: LoroBinding
       let found = false;
       const visit = (node: LexicalNode) => {
         if (policy.isIdentityNode(node) && binding.idOf(node.getKey()) !== undefined) {
-          const stored = storedNodeId(binding, node);
-          if (stored === undefined || stored !== $getNodeId(node)) found = true;
-          if (stored !== undefined) seen.set(stored, (seen.get(stored) ?? 0) + 1);
+          const local = $getNodeId(node);
+          // Reading Loro data is the costly part: only nodes the pull touched can differ.
+          if (!pulledKeys || pulledKeys.has(node.getKey())) {
+            const stored = storedNodeId(binding, node);
+            if (stored === undefined || stored !== local) found = true;
+          }
+          if (local !== undefined) seen.set(local, (seen.get(local) ?? 0) + 1);
         }
         if ($isElementNode(node)) node.getChildren().forEach(visit);
       };
