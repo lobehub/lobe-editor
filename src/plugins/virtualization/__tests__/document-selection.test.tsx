@@ -204,6 +204,9 @@ describe('select all on the virtualized surface', () => {
     });
     expect(performance.now() - started).toBeLessThan(1500);
     expect(JSON.parse(data.get('application/x-lexical-editor')!).nodes).toHaveLength(3000);
+    // Rich text for other apps (a document, an email), built without the per-node selection test.
+    expect(data.get('text/html')).toContain('Text 2999');
+    expect(data.get('text/html')).toContain('<p');
     expect(data.get('text/plain')).toContain('Text 2999');
   });
 

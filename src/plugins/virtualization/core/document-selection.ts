@@ -3,6 +3,7 @@ import {
   type LexicalClipboardData,
   setLexicalClipboardDataTransfer,
 } from '@lexical/clipboard';
+import { $generateHtmlFromNodes } from '@lexical/html';
 import {
   $getRoot,
   $getSelection,
@@ -126,9 +127,8 @@ export class DocumentSelection {
   /**
    * The whole document as clipboard data. Lexical's selection export tests every node against
    * the selection's node list, quadratic in the node count (minutes on a 2000-block page); the
-   * whole document needs no slicing, so it is exported directly: Lexical JSON, and markdown as
-   * text/plain (as MarkdownPlugin's copy does) or the plain text. No text/html: Lexical builds it
-   * from the selection only (see the Round 2 rulings).
+   * whole document needs no slicing, so it is exported directly: Lexical JSON, HTML of every node, and
+   * markdown as text/plain (as MarkdownPlugin's copy does) or the plain text.
    */
   private documentData(): LexicalClipboardData {
     const { master } = this;
@@ -146,6 +146,8 @@ export class DocumentSelection {
         namespace: master._config.namespace,
         nodes,
       }),
+      // With no selection Lexical exports every node, without the per-node selection test.
+      'text/html': master.read(() => $generateHtmlFromNodes(master, null)),
       'text/plain': markdown ?? master.read(() => $getRoot().getTextContent()),
       ...(markdown === undefined ? {} : { 'text/markdown': markdown }),
     };
