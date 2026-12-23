@@ -132,6 +132,12 @@ export class DocumentSelection {
     this.host.canvas.setAttribute(DOCUMENT_SELECTED_ATTRIBUTE, '');
   }
 
+  /** The document editor's selection already covers the document (an undo restored it): show it. */
+  restore() {
+    this.active = true;
+    this.host.canvas.setAttribute(DOCUMENT_SELECTED_ATTRIBUTE, '');
+  }
+
   clear = () => {
     if (!this.active) return;
     this.active = false;

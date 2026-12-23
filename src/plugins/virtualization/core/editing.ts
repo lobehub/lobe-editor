@@ -30,6 +30,9 @@ import type { EditorRecycler, Island } from './recycler';
 import { $syncChildren } from './sync';
 import { VIRTUAL_BIND_TAG as BIND_TAG, VIRTUAL_SELECTION_TAG } from './tags';
 
+/** Nothing has the focus: the element that had it (an island) went away. */
+const focusLost = () => !document.activeElement || document.activeElement === document.body;
+
 const clearTopLevelId = (data: SerializedBlock) => {
   if (!data.$?.properties) return;
   delete data.$.properties.nodeId;
@@ -248,7 +251,7 @@ export class IslandEditing {
   followDocumentSelection() {
     const { host } = this;
     const points = host.master.getEditorState().read($readSelection);
-    if (!points) return;
+    if (!points) return this.followDocumentRange();
     const anchorRow = host.rows[points.anchor.block];
     const focusRow = host.rows[points.focus.block];
     if (!anchorRow || !focusRow) return;
@@ -260,7 +263,35 @@ export class IslandEditing {
       this.focusBlock(points.anchor.block, false, true, points);
       return;
     }
+    // The island that had the focus may be gone (its block was deleted): keep it on the page.
+    // Focus elsewhere (a field outside the page) is left alone.
+    const root = island.kernel.getRootElement();
+    if (root && focusLost()) root.focus({ preventScroll: true });
     this.selectIn(slot, island, points);
+  }
+
+  /**
+   * The document editor's selection is on its root: an undo restored a whole-document selection
+   * (select the document again, keeping the focus on the page), or the document was emptied (put
+   * the caret in the block left).
+   */
+  private followDocumentRange() {
+    const { host } = this;
+    const onRoot = host.master.getEditorState().read(() => {
+      const selection = $getSelection();
+      if (!$isRangeSelection(selection) || selection.anchor.key !== 'root') return null;
+      return { collapsed: selection.isCollapsed(), offset: selection.anchor.offset };
+    });
+    if (!onRoot) return;
+    // A caret between blocks (the document was emptied): into the block there.
+    if (onRoot.collapsed)
+      return this.focusBlock(Math.min(onRoot.offset, host.rows.length - 1), false, true);
+    const slot =
+      host.pool.slots.find((item) => item.active && item.id === this.owner) ??
+      host.pool.slots.find((item) => item.active && host.islands.get(item.id)?.ids.length);
+    const root = slot && host.islands.get(slot.id)?.kernel.getRootElement();
+    if (root && focusLost()) root.focus({ preventScroll: true });
+    this.all.restore();
   }
 
   private selectIn(slot: Slot, island: Island, points: SelectionPoints) {

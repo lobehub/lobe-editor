@@ -227,6 +227,30 @@ describe('select all on the virtualized surface', () => {
     expect(texts(master)).toHaveLength(60);
   });
 
+  it('keeps focus on the page through Cmd+A, Backspace and undo', async () => {
+    const { canvas, island, master } = await render();
+    await act(() => {
+      island.getRootElement()!.focus();
+      pressSelectAll(island);
+    });
+    await act(() => {
+      island.dispatchCommand(KEY_BACKSPACE_COMMAND, key('Backspace'));
+    });
+    await settle();
+    const focused = () => document.activeElement as HTMLElement;
+    expect(canvas.contains(focused())).toBe(true);
+    await act(() => {
+      getBlockLocator(master)!
+        .editorOf((master.getEditorState().toJSON().root.children[0] as any).$.properties.nodeId)!
+        .dispatchCommand(UNDO_COMMAND, undefined);
+    });
+    await settle();
+    expect(texts(master)).toHaveLength(60);
+    // The page has the focus again, with the whole document selected as before the deletion.
+    expect(canvas.contains(focused())).toBe(true);
+    expect(canvas.hasAttribute('data-document-selected')).toBe(true);
+  });
+
   it('replaces the whole document with typed text', async () => {
     const { island, locator, master } = await render();
     await act(() => {
