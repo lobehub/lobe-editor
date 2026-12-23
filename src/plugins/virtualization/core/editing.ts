@@ -331,6 +331,11 @@ export class IslandEditing {
    */
   afterDocumentChange(source: string | undefined, tags: Set<string>) {
     if (!this.editable || source || tags.has(COLLABORATION_TAG) || this.owner === undefined) return;
+    this.followDocumentSelection();
+  }
+
+  /** Mount the block holding the document editor's selection and put the caret there. */
+  followDocumentSelection() {
     const { host } = this;
     const points = host.master.getEditorState().read($readSelection);
     if (!points) return;
