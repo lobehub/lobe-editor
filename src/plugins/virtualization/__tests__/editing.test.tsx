@@ -352,6 +352,35 @@ describe('editing on the virtualized surface', () => {
     expect(locator.element('b1')?.textContent).toBe('Remote');
   });
 
+  it('moves a row with its drag handle, keeping its node in the document editor', async () => {
+    const { canvas, locator, master } = await render();
+    const key = masterKeyAt(master, 1);
+    const handle = locator
+      .element('b1')!
+      .closest('[data-virtual-editor-slot]')!
+      .querySelector<HTMLElement>('[data-virtual-block-handle]')!;
+    expect(handle).not.toBeNull();
+    const top = canvas.getBoundingClientRect().top;
+    const pointer = (type: string, clientY: number) =>
+      new MouseEvent(type, { bubbles: true, button: 0, cancelable: true, clientY });
+    await act(() => {
+      handle.dispatchEvent(pointer('pointerdown', top + 150));
+    });
+    // The upper half of row 4: drop before it.
+    await act(() => {
+      window.dispatchEvent(pointer('pointermove', top + 420));
+    });
+    expect(canvas.querySelector('[data-virtual-drop-line]')).not.toBeNull();
+    await act(() => {
+      window.dispatchEvent(pointer('pointerup', top + 420));
+    });
+    await settle();
+    expect(masterIds(master).slice(0, 5)).toEqual(['b0', 'b2', 'b3', 'b1', 'b4']);
+    expect(masterKeyAt(master, 3)).toBe(key);
+    expect(canvas.querySelector('[data-virtual-drop-line]')).toBeNull();
+    expect(locator.element('b1')?.textContent).toBe('Text 1');
+  });
+
   it('does not write a read-only island back, and keeps its local state across rebinds', async () => {
     const { locator, master } = await render({ editable: false });
     const island = locator.editorOf('b1')!;

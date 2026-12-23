@@ -304,6 +304,15 @@ export class EditorRecycler {
     return islandOf(this, slot);
   }
 
+  /** Moves rows `ids` before row `toIndex` (`rows.length`: the end); false for a no-op. */
+  moveBlocks(ids: string[], toIndex: number) {
+    const before = this.rows[toIndex]?.id ?? null;
+    if (before && ids.includes(before)) return false;
+    const first = this.indices.get(ids[0]);
+    if (first === undefined || first === toIndex || first + ids.length === toIndex) return false;
+    return this.document.move(ids, before);
+  }
+
   /** The rows' JSON an island renders, as `Island.data` stores it. */
   islandData(ids: string[]) {
     return JSON.stringify(ids.map((id) => this.rows[this.indices.get(id) ?? -1]?.data));

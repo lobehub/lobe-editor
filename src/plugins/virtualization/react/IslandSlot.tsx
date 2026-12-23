@@ -12,6 +12,7 @@ import type { IEditor } from '@/types';
 
 import type { Slot } from '../core/layout';
 import type { EditorRecycler } from '../core/recycler';
+import { BlockHandle } from './BlockHandle';
 import { styles } from './style';
 
 const IslandDecorators = memo<{ kernel: IEditor }>(({ kernel }) => {
@@ -81,6 +82,7 @@ export function IslandSlot({ className, controller, editable = false, slot }: Is
         />
         <IslandDecorators kernel={kernel} />
       </LexicalComposerContext>
+      {editable && slot.active && <BlockHandle controller={controller} slot={slot} />}
     </div>,
     host,
     String(slot.id),

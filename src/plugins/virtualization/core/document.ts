@@ -152,6 +152,29 @@ export class VirtualDocument {
     this.lastEdit = { count: children.length, ids: ids.join(','), source, time: now };
   }
 
+  /**
+   * Moves the rows `ids` (in document order) before the row `beforeId`, or to the end. The
+   * nodes move, keeping their keys and ids, so a collaboration binding records a move.
+   */
+  move(ids: string[], beforeId: string | null) {
+    const keys = ids.map((id) => this.rows.find((row) => row.id === id)?.key);
+    const before = beforeId === null ? null : this.rows.find((row) => row.id === beforeId)?.key;
+    if (keys.some((key) => !key) || before === undefined || (before && keys.includes(before)))
+      return false;
+    this.editor.update(
+      () => {
+        const nodes = keys.map((key) => $getNodeByKey(key!)!);
+        const anchor = before ? $getNodeByKey(before) : null;
+        for (const node of nodes) {
+          if (anchor) anchor.insertBefore(node);
+          else $getRoot().append(node);
+        }
+      },
+      { discrete: true, tag: HISTORY_PUSH_TAG },
+    );
+    return true;
+  }
+
   dispose() {
     this.unsubscribe();
   }

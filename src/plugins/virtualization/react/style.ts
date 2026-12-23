@@ -40,6 +40,46 @@ export const styles = createStaticStyles(({ css, cssVar }) => ({
       background-color: ${cssVar.colorWarning};
     }
   `,
+  /** The row drag handle, in the gutter left of the block. */
+  handle: css`
+    cursor: grab;
+
+    position: absolute;
+    z-index: 1;
+    inset-block-start: 4px;
+    inset-inline-start: -22px;
+
+    width: 14px;
+    height: 18px;
+    border-radius: 4px;
+
+    opacity: 0;
+    background: radial-gradient(circle, ${cssVar.colorTextQuaternary} 1.5px, transparent 1.6px) 0
+      0 / 7px 6px;
+
+    transition: opacity 0.15s;
+
+    [data-virtual-editor-slot]:hover > & {
+      opacity: 1;
+    }
+
+    &:hover {
+      background-color: ${cssVar.colorFillTertiary};
+    }
+  `,
+  dropLine: css`
+    pointer-events: none;
+
+    position: absolute;
+    z-index: 2;
+    inset-block-start: -1px;
+    inset-inline: 0;
+
+    height: 2px;
+    border-radius: 1px;
+
+    background: ${cssVar.colorPrimary};
+  `,
   island: css`
     display: flow-root;
     width: 100%;
