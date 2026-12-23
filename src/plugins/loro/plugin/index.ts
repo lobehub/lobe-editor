@@ -1,4 +1,5 @@
 import {
+  $getRoot,
   COMMAND_PRIORITY_CRITICAL,
   createCommand,
   type LexicalCommand,
@@ -8,6 +9,7 @@ import {
 import { LoroDoc } from 'loro-crdt';
 
 import { KernelPlugin } from '@/editor-kernel/plugin';
+import { $normalizeNodeIds } from '@/plugins/common/node/node-id';
 import type {
   IDocumentOptions,
   IEditorKernel,
@@ -216,8 +218,17 @@ export const LoroPlugin: IEditorPluginConstructor<LoroPluginOptions> = class
       if (!options?.keepId) stripNodeIds(target);
       binding.pullFull();
       const current = binding;
+      // The loaded document is written as it was stored: transforms would normalise it here
+      // and seed the room with blocks the stored document does not have.
       current.withCommitOrigin(LORO_DOCUMENT_ORIGIN, () =>
-        editor.update(() => $reconcileRoot(target), { discrete: true }),
+        editor.update(
+          () => {
+            $reconcileRoot(target, { parsed: true });
+            // The node-id transform does not run here; mint what the load left without one.
+            $normalizeNodeIds($getRoot());
+          },
+          { discrete: true, skipTransforms: true },
+        ),
       );
       if (!options?.keepHistory) history?.undoManager.clear();
     };
