@@ -370,6 +370,33 @@ describe('virtualized read-only surface', () => {
     expect(locator.element('b4')?.hasAttribute('data-after-heading')).toBe(false);
   });
 
+  it('gives island headings the document-wide anchor slugs and follows the location hash', async () => {
+    const doc = documentJson(60);
+    for (const index of [2, 40])
+      doc.root.children[index] = {
+        ...doc.root.children[index],
+        children: [{ ...doc.root.children[index].children[0], text: 'Intro' }],
+        tag: 'h2',
+        type: 'heading',
+      } as never;
+    const { locator } = await render({ document: doc });
+    // Deduplicated over the whole document, not within one island.
+    expect(locator.element('b2')?.id).toBe('intro');
+    expect(locator.element('b40')).toBeNull();
+    await scrollTo(3800);
+    expect(locator.element('b40')?.id).toBe('intro-1');
+
+    await scrollTo(0);
+    expect(locator.element('b40')).toBeNull();
+    await act(async () => {
+      window.location.hash = '#intro-1';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    await vi.waitFor(() => expect(locator.element('b40')?.id).toBe('intro-1'));
+    expect(layout.viewport.scrollTop).toBe(40 * BLOCK_HEIGHT);
+    window.location.hash = '';
+  });
+
   it('follows the document editor: a new document rebinds the mounted islands', async () => {
     const { kernel, locator } = await render();
     await act(async () => {

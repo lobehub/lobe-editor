@@ -1,7 +1,14 @@
-import { $getRoot, type LexicalEditor, type SerializedEditorState } from 'lexical';
+import {
+  $getRoot,
+  $isElementNode,
+  type LexicalEditor,
+  type LexicalNode,
+  type SerializedEditorState,
+} from 'lexical';
 import { flushSync } from 'react-dom';
 
 import { setEditorStateAsStored } from '@/editor-kernel/utils';
+import { $getNodeId } from '@/plugins/common/node/node-id';
 import type { IEditor } from '@/types';
 
 import type { EditorVirtualizationOptions } from '../types';
@@ -86,6 +93,8 @@ export class EditorRecycler {
     readonly canvas: HTMLElement,
     readonly options: EditorVirtualizationOptions,
     private readonly createIsland: () => IEditor,
+    /** The document-wide anchor slug of a heading, by nodeId (set as the heading element's id). */
+    private readonly anchorOf?: (nodeId: string) => string | null,
   ) {
     if (
       options.overscan !== undefined &&
@@ -321,6 +330,30 @@ export class EditorRecycler {
     this.queueMeasure();
   }
 
+  /**
+   * Heading ids from the document editor's slugs: islands do not compute anchors themselves, since
+   * one block cannot deduplicate slugs against the rest of the document.
+   */
+  private applyAnchors(slot: Slot) {
+    const anchorOf = this.anchorOf;
+    const editor = this.islands.get(slot.id)?.kernel.getLexicalEditor();
+    if (!anchorOf || !editor) return;
+    editor.getEditorState().read(() => {
+      const visit = (node: LexicalNode) => {
+        if (node.getType() === 'heading') {
+          const element = editor.getElementByKey(node.getKey());
+          const id = $getNodeId(node);
+          const slug = id ? anchorOf(id) : null;
+          if (element && slug && element.id !== slug) element.id = slug;
+          else if (element && !slug && element.id) element.removeAttribute('id');
+          return;
+        }
+        if ($isElementNode(node)) node.getChildren().forEach(visit);
+      };
+      visit($getRoot());
+    });
+  }
+
   /** Empty an island that left the viewport and is not preserved, so it holds no decorators. */
   unbind(slot: Slot) {
     const island = this.islands.get(slot.id);
@@ -343,8 +376,10 @@ export class EditorRecycler {
   /** Commit a rendered slot: place its host, bind or empty its island, set its release hook. */
   commitSlot(slot: Slot, host: HTMLElement, mounted: boolean, onRelease?: () => void) {
     mountOrderedSlot(this.preserve, this.pool.slots, slot, this.canvas, host);
-    if (mounted) this.bind(slot);
-    else this.unbind(slot);
+    if (mounted) {
+      this.bind(slot);
+      this.applyAnchors(slot);
+    } else this.unbind(slot);
     slot.beforeRelease = onRelease;
   }
 
