@@ -34,6 +34,14 @@
       "types": "./es/headless.d.ts",
       "import": "./es/headless.js"
     },
+    "./loro": {
+      "types": "./es/loro.d.ts",
+      "import": "./es/loro.js"
+    },
+    "./loro/react": {
+      "types": "./es/loro/react.d.ts",
+      "import": "./es/loro/react.js"
+    },
     "./litexml-commands": {
       "types": "./es/plugins/litexml/command/symbols.d.ts",
       "import": "./es/plugins/litexml/command/symbols.js"
