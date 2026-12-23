@@ -39,6 +39,8 @@ export interface BlockLocator {
   subscribe: (listener: () => void) => () => void;
   /** True when a virtualized surface renders the document. */
   readonly virtual: boolean;
+  /** True while the whole document is selected (Cmd+A past a block on a virtualized surface). */
+  readonly documentSelected?: boolean;
 }
 
 const locators = new WeakMap<LexicalEditor, BlockLocator>();

@@ -121,6 +121,9 @@ export class DocumentSelection {
   }
 
   selectAll() {
+    // Active first: listeners of the update (the format toolbar) see the document selected.
+    this.active = true;
+    this.host.canvas.setAttribute(DOCUMENT_SELECTED_ATTRIBUTE, '');
     this.master.update(
       () => {
         const root = $getRoot();
@@ -128,8 +131,6 @@ export class DocumentSelection {
       },
       { discrete: true, tag: VIRTUAL_SELECTION_TAG },
     );
-    this.active = true;
-    this.host.canvas.setAttribute(DOCUMENT_SELECTED_ATTRIBUTE, '');
   }
 
   /** The document editor's selection already covers the document (an undo restored it): show it. */

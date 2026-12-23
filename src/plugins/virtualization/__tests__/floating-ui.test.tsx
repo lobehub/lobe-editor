@@ -4,6 +4,7 @@ import {
   $isElementNode,
   $setSelection,
   type LexicalEditor,
+  SELECT_ALL_COMMAND,
 } from 'lexical';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -121,6 +122,30 @@ describe('floating format toolbar over islands', () => {
     expect(toolbar().style.opacity).toBe('1');
 
     await selectText(island, 0);
+    expect(toolbar().style.opacity).toBe('0');
+  });
+
+  it('hides while the whole document is selected', async () => {
+    const kernel = Editor.createEditor();
+    const { locator } = await render(
+      kernel,
+      <ReactToolbarPlugin>
+        <span data-testid="format">B</span>
+      </ReactToolbarPlugin>,
+    );
+    const toolbar = () => document.querySelector('[data-testid="format"]')!.parentElement!;
+    const island = locator.editorOf('b1')!;
+    await selectText(island, 4);
+    expect(toolbar().style.opacity).toBe('1');
+
+    // Cmd+A twice: the block, then the whole document (the island keeps its DOM selection).
+    const cmdA = () => new KeyboardEvent('keydown', { cancelable: true, key: 'a', metaKey: true });
+    await act(() => {
+      island.dispatchCommand(SELECT_ALL_COMMAND, cmdA());
+      island.dispatchCommand(SELECT_ALL_COMMAND, cmdA());
+    });
+    await settle();
+    expect(locator.container!.querySelector('[data-document-selected]')).not.toBeNull();
     expect(toolbar().style.opacity).toBe('0');
   });
 });

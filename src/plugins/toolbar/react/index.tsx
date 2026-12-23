@@ -96,7 +96,9 @@ export const ReactToolbarPlugin: FC<ReactToolbarPluginProps> = ({
       }
 
       const rootElement = surfaceOf(editor);
+      // A whole-document selection (virtualized surface) has no formatting to offer here.
       if (
+        !getBlockLocator(editor)?.documentSelected &&
         selection !== null &&
         nativeSelection !== null &&
         !nativeSelection.isCollapsed &&

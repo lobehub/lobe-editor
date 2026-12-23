@@ -45,6 +45,9 @@ export function createRecyclerBlockLocator(
     ...points,
     container: content,
     virtual: true,
+    get documentSelected() {
+      return controller.editing.all.active;
+    },
     element,
     editorOf: (blockId) => controller.mountedBlock(blockId)?.editor ?? null,
     clientTop(blockId) {
