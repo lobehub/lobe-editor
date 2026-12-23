@@ -14,6 +14,9 @@ import type { LoroDoc } from 'loro-crdt';
 import { inheritMissingSerializedNodeIds } from '@/plugins/common/node/node-id';
 
 import { stable } from './stable';
+import { LOCAL_KEYS, STRUCTURAL_PROPS } from './state';
+
+export { LOCAL_KEYS } from './state';
 
 export type Json = SerializedLexicalNode & {
   $?: { properties?: { nodeId?: string } };
@@ -23,8 +26,7 @@ export type Json = SerializedLexicalNode & {
 
 export type Frontiers = ReturnType<LoroDoc['frontiers']>;
 
-export const LOCAL_KEYS = ['textFormat', 'textStyle'] as const;
-const DERIVED_KEYS: Record<string, string[]> = { listitem: ['value'] };
+const DERIVED_KEYS: Record<string, string[]> = { listitem: ['indent', 'value'] };
 
 function withoutDerived(json: Json): Record<string, unknown> {
   const { children: _children, text: _text, ...rest } = json;
@@ -99,6 +101,12 @@ export function lcs(a: string[], b: string[]): Array<[number, number]> {
 // inserted concurrently; update in place whenever the node class can absorb the change.
 export function $updateInPlace(node: LexicalNode, target: Json): boolean {
   const props = withoutDerived(target);
+  // Structural props keep the node's own value, so updateFromJSON leaves the nesting alone.
+  const structural = STRUCTURAL_PROPS[target.type];
+  if (structural) {
+    const own = node.getLatest().exportJSON() as unknown as Record<string, unknown>;
+    for (const key of Object.keys(structural)) props[key] = own[key];
+  }
   const updated = node.updateFromJSON(props as never);
   return shallow(updated.exportJSON() as Json) === shallow(target);
 }

@@ -8,7 +8,6 @@ import {
 } from 'lexical';
 import { isContainer, LoroText, type LoroTree, type LoroTreeNode, type TreeID } from 'loro-crdt';
 
-import { LOCAL_KEYS } from './reconcile';
 import { stable } from './stable';
 
 /**
@@ -21,6 +20,23 @@ export const TREE_NAME = 'lexical';
 export const TEXT_KEY = '#text';
 
 export type Props = Record<string, unknown>;
+
+/** Element props Lexical derives from the element's text; never shared. */
+export const LOCAL_KEYS = ['textFormat', 'textStyle'] as const;
+
+/**
+ * Props a node derives from where it sits, with the value it takes once detached. The tree
+ * already carries them: a list item's `indent` is its nesting depth, and
+ * `ListItemNode.setIndent` rebuilds the nesting, so writing or applying it would fight
+ * the moves a pull makes.
+ */
+export const STRUCTURAL_PROPS: Record<string, Readonly<Props>> = { listitem: { indent: 0 } };
+
+function withoutStructural(props: Props): Props {
+  const structural = STRUCTURAL_PROPS[String(props.type)];
+  if (structural) for (const key of Object.keys(structural)) delete props[key];
+  return props;
+}
 
 export interface PullAudit {
   /** The children each pulled parent was given, to catch a transform that swapped one. */
@@ -38,7 +54,7 @@ export function nodeProps(node: LexicalNode): Props {
   const { children: _children, ...props } = node.getLatest().exportJSON() as Props;
   if ($isTextNode(node)) delete props.text;
   if ($isElementNode(node)) for (const key of LOCAL_KEYS) delete props[key];
-  return props;
+  return withoutStructural(props);
 }
 
 // LoroMap.toJSON() on a node's data costs tens of milliseconds a call once a snapshot
@@ -62,7 +78,7 @@ export function storedProps(treeNode: LoroTreeNode): Props {
   const raw = plainData(treeNode);
   delete raw[TEXT_KEY];
   for (const key of LOCAL_KEYS) delete raw[key];
-  return raw;
+  return withoutStructural(raw);
 }
 
 export function readPropsAndText(treeNode: LoroTreeNode): {
@@ -73,6 +89,7 @@ export function readPropsAndText(treeNode: LoroTreeNode): {
   const rawText = raw[TEXT_KEY];
   delete raw[TEXT_KEY];
   for (const key of LOCAL_KEYS) delete raw[key];
+  withoutStructural(raw);
   const text = $isTextLike(raw) ? (rawText === undefined ? '' : String(rawText)) : undefined;
   return { props: raw, text };
 }

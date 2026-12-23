@@ -25,6 +25,7 @@ import {
   type PullAudit,
   readPropsAndText,
   sameValue,
+  STRUCTURAL_PROPS,
 } from './state';
 
 // A decorator's importJSON may read `children` as its own content (lobe-editor's code
@@ -33,6 +34,7 @@ function $parseFromProps(props: Props, text?: string): LexicalNode {
   const klass = $getEditor()._nodes.get(String(props.type))?.klass;
   const isElement = !!klass && klass.prototype instanceof ElementNode;
   return $parseSerializedNode({
+    ...STRUCTURAL_PROPS[String(props.type)],
     ...props,
     ...(text === undefined ? {} : { text }),
     ...(isElement ? { children: [] } : {}),
