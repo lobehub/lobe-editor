@@ -1,5 +1,8 @@
 import {
+  ReactBlockLocatorPlugin,
   ReactEditor,
+  ReactEditorContent,
+  ReactPlainText,
   ReactHRPlugin,
   ReactListPlugin,
   ReactVirtualizedPlainText,
@@ -31,7 +34,13 @@ function buildMarkdown() {
   return blocks.join('\n\n');
 }
 
+/** `?mode=standard` renders the same document without virtualization, for comparison. */
+const isStandard = () =>
+  typeof window !== 'undefined' &&
+  new URLSearchParams(window.location.search).get('mode') === 'standard';
+
 export default () => {
+  const [standard] = useState(isStandard);
   const editor = useEditor();
   const markdown = useMemo(buildMarkdown, []);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -54,7 +63,10 @@ export default () => {
     const scroller = scrollRef.current;
     if (!scroller) return;
     const count = () =>
-      setMounted(scroller.querySelectorAll('[data-virtual-editor-content] > *').length);
+      setMounted(
+        scroller.querySelectorAll('[data-virtual-editor-content] > *, [data-lexical-editor] > *')
+          .length,
+      );
     const stop = locator?.subscribe(count);
     count();
     scroller.addEventListener('scroll', count, { passive: true });
@@ -107,11 +119,20 @@ export default () => {
         <ReactEditor editor={editor}>
           <ReactHRPlugin />
           <ReactListPlugin />
-          <ReactVirtualizedPlainText
-            content={markdown}
-            scrollContainer={scrollRef}
-            type="markdown"
-          />
+          {standard ? (
+            <>
+              <ReactPlainText editable={false}>
+                <ReactEditorContent content={markdown} type="markdown" />
+              </ReactPlainText>
+              <ReactBlockLocatorPlugin />
+            </>
+          ) : (
+            <ReactVirtualizedPlainText
+              content={markdown}
+              scrollContainer={scrollRef}
+              type="markdown"
+            />
+          )}
         </ReactEditor>
       </div>
     </Flexbox>
