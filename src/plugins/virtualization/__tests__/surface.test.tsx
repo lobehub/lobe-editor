@@ -1,10 +1,11 @@
 import { $getRoot } from 'lexical';
-import { act } from 'react';
+import { act, createContext, type ReactNode, use } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import Editor from '@/editor-kernel';
 import { ReactEditor } from '@/editor-kernel/react/react-editor';
+import { useTranslation } from '@/editor-kernel/react/useTranslation';
 import { HRPlugin } from '@/plugins/hr/plugin';
 import type { IEditor } from '@/types';
 
@@ -35,7 +36,9 @@ async function render({
   document: doc = documentJson(blocks),
   kernel = Editor.createEditor(),
   preserveCapacity = 0,
+  wrap = (node) => node,
 }: {
+  wrap?: (node: ReactNode) => ReactNode;
   blocks?: number;
   document?: unknown;
   kernel?: IEditor;
@@ -45,15 +48,17 @@ async function render({
   roots.push(root);
   await act(async () =>
     root.render(
-      <ReactEditor editor={kernel}>
-        <ReactVirtualizedPlainText
-          content={doc}
-          estimateBlockHeight={estimateBlockHeight}
-          overscan={0}
-          preserveCapacity={preserveCapacity}
-          scrollContainer={layout.viewport}
-        />
-      </ReactEditor>,
+      wrap(
+        <ReactEditor editor={kernel}>
+          <ReactVirtualizedPlainText
+            content={doc}
+            estimateBlockHeight={estimateBlockHeight}
+            overscan={0}
+            preserveCapacity={preserveCapacity}
+            scrollContainer={layout.viewport}
+          />
+        </ReactEditor>,
+      ),
     ),
   );
   const master = () => kernel.getLexicalEditor()!;
@@ -230,10 +235,48 @@ describe('virtualized read-only surface', () => {
       type: 'horizontalrule',
       version: 1,
     } as never);
-    const { locator } = await render({ document: doc, kernel });
+    kernel.updateTheme('hostTheme', 'host-class');
+    const { controller, locator } = await render({ document: doc, kernel });
     await vi.waitFor(() =>
       expect(locator.element('rule')?.querySelector('[data-testid="hr-decorator"]')).not.toBeNull(),
     );
+    // Theme classes the document editor holds (including ones set at runtime) reach the islands.
+    for (const island of controller.islands.values())
+      expect((island.kernel.getTheme() as Record<string, unknown>).hostTheme).toBe('host-class');
+  });
+
+  it('gives island decorators the document editor locale and the React context above the surface', async () => {
+    const HostContext = createContext('none');
+    function Label() {
+      const t = useTranslation();
+      return <span data-testid="label">{`${t('cancel')}|${use(HostContext)}`}</span>;
+    }
+    const kernel = Editor.createEditor();
+    kernel.registerPlugin(HRPlugin, { decorator: () => <Label /> });
+    kernel.registerLocale({ cancel: '取消' });
+    const other = Editor.createEditor();
+    other.registerLocale({ cancel: 'Abbrechen' });
+    const doc = documentJson(60);
+    doc.root.children.splice(1, 0, {
+      $: { properties: { nodeId: 'rule' } },
+      type: 'horizontalrule',
+      version: 1,
+    } as never);
+    const { locator } = await render({
+      document: doc,
+      kernel,
+      wrap: (node) => <HostContext value="host">{node}</HostContext>,
+    });
+    const label = () =>
+      locator.element('rule')?.querySelector('[data-testid="label"]')?.textContent;
+    await vi.waitFor(() => expect(label()).toBe('取消|host'));
+
+    // A locale set after the islands exist reaches the next island rendering the block.
+    kernel.registerLocale({ cancel: 'Annuler' });
+    await scrollTo(3000);
+    expect(locator.element('rule')).toBeNull();
+    await scrollTo(0);
+    await vi.waitFor(() => expect(label()).toBe('Annuler|host'));
   });
 
   it('follows the document editor: a new document rebinds the mounted islands', async () => {
