@@ -1,4 +1,6 @@
-import { $getRoot } from 'lexical';
+import { MotionProvider } from '@lobehub/ui';
+import { $getRoot, COLLABORATION_TAG } from 'lexical';
+import { motion } from 'motion/react';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Editor from '@/editor-kernel';
 import { ReactEditor } from '@/editor-kernel/react/react-editor';
 import { CodemirrorPlugin } from '@/plugins/codemirror-block/plugin';
+import { ReactCodemirrorPlugin } from '@/plugins/codemirror-block/react';
+import type { CodeMirrorNode } from '@/plugins/codemirror-block/node/CodeMirrorNode';
 import {
   type CodemirrorEditLockProvider,
   ICodemirrorEditLockService,
@@ -17,6 +21,32 @@ import { getBlockLocator } from '../locator/registry';
 import { ReactVirtualizedPlainText } from '../react';
 import { installLayout, installResizeObservers } from './dom-harness';
 import { documentJson } from './fixtures';
+
+/** CodeMirror loads from a CDN; a stand-in keeps the value and the listeners. */
+const views: { value: string }[] = [];
+vi.mock('@/plugins/codemirror-block/lib', () => ({
+  loadCodeMirror: async () => ({
+    fromTextArea: (_: unknown, options: { value?: string }) => {
+      const view = {
+        blur() {},
+        destroy() {},
+        focus() {},
+        getValue: () => view.value,
+        hasFocus: () => false,
+        on() {},
+        optionHelper: { theme: { reconfigure: () => ({}) } },
+        setOption() {},
+        setValue(value: string) {
+          view.value = value;
+        },
+        value: options.value ?? '',
+        view: { constructor: { theme: () => ({}) }, dispatch() {} },
+      };
+      views.push(view);
+      return view;
+    },
+  }),
+}));
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -66,22 +96,25 @@ function lockProvider() {
   return { calls, lock, provider };
 }
 
-async function render() {
+async function render(children?: React.ReactNode) {
   const kernel: IEditor = Editor.createEditor().registerPlugins([CodemirrorPlugin]);
   const root = createRoot(layout.viewport.appendChild(document.createElement('div')));
   roots.push(root);
   await act(async () =>
     root.render(
-      <ReactEditor editor={kernel}>
-        <ReactVirtualizedPlainText
-          content={content()}
-          editable
-          estimateBlockHeight={() => 100}
-          overscan={0}
-          preserveCapacity={0}
-          scrollContainer={layout.viewport}
-        />
-      </ReactEditor>,
+      <MotionProvider motion={motion}>
+        <ReactEditor editor={kernel}>
+          <ReactVirtualizedPlainText
+            content={content()}
+            editable
+            estimateBlockHeight={() => 100}
+            overscan={0}
+            preserveCapacity={0}
+            scrollContainer={layout.viewport}
+          />
+          {children}
+        </ReactEditor>
+      </MotionProvider>,
     ),
   );
   for (let i = 0; i < 50 && !getBlockLocator(kernel.getLexicalEditor()); i++) await settle(10);
@@ -143,5 +176,22 @@ describe('CodeMirror edit lock on the virtualized surface', () => {
     expect(islandService.acquireLock(islandKey, 'javascript')).toBe(false);
     lock(null);
     expect(islandService.getRemoteLockOwner(islandKey)).toBeNull();
+  });
+
+  it('shows a code change made elsewhere (a collaborator) in the mounted CodeMirror view', async () => {
+    views.length = 0;
+    const { kernel } = await render(<ReactCodemirrorPlugin />);
+    await settle(60);
+    expect(views.map((view) => view.value)).toContain('let a = 1;');
+    await act(() => {
+      kernel
+        .getLexicalEditor()!
+        .update(() => ($getRoot().getChildAtIndex(2) as CodeMirrorNode).setCode('let a = 2;'), {
+          discrete: true,
+          tag: COLLABORATION_TAG,
+        });
+    });
+    await settle(60);
+    expect(views.at(-1)!.value).toBe('let a = 2;');
   });
 });
