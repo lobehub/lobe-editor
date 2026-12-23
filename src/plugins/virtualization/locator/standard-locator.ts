@@ -42,6 +42,7 @@ export function createStandardBlockLocator(editor: LexicalEditor): BlockLocator 
     },
     editorOf: (blockId) => (element(blockId) ? editor : null),
     element,
+    clientTop: (blockId) => element(blockId)?.getBoundingClientRect().top ?? null,
     offset(blockId) {
       const target = element(blockId);
       const root = editor.getRootElement();
