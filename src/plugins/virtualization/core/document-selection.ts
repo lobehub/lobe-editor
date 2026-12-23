@@ -1,0 +1,162 @@
+import {
+  $getClipboardDataFromSelection,
+  $insertDataTransferForRichText,
+  setLexicalClipboardDataTransfer,
+} from '@lexical/clipboard';
+import {
+  $getRoot,
+  $getSelection,
+  $isRangeSelection,
+  COMMAND_PRIORITY_CRITICAL,
+  CONTROLLED_TEXT_INSERTION_COMMAND,
+  COPY_COMMAND,
+  CUT_COMMAND,
+  KEY_ARROW_DOWN_COMMAND,
+  KEY_ARROW_LEFT_COMMAND,
+  KEY_ARROW_RIGHT_COMMAND,
+  KEY_ARROW_UP_COMMAND,
+  KEY_BACKSPACE_COMMAND,
+  KEY_DELETE_COMMAND,
+  KEY_ESCAPE_COMMAND,
+  type LexicalCommand,
+  type LexicalEditor,
+  PASTE_COMMAND,
+  SELECT_ALL_COMMAND,
+} from 'lexical';
+
+import type { EditorRecycler } from './recycler';
+import { VIRTUAL_SELECTION_TAG } from './tags';
+
+/** Attribute on the canvas while the whole document is selected (styles paint every block). */
+export const DOCUMENT_SELECTED_ATTRIBUTE = 'data-document-selected';
+
+const clipboardOf = (event: unknown) => (event as ClipboardEvent | null)?.clipboardData ?? null;
+
+/**
+ * Select all on a virtualized document: Cmd+A selects the whole document in the document editor,
+ * not one island, so copy, cut, delete, typing and paste act on every block, mounted or not.
+ * The selection is the document editor's; mounted blocks are painted through the canvas
+ * attribute. A caret move, a click or Escape ends it.
+ */
+export class DocumentSelection {
+  active = false;
+
+  constructor(private readonly host: EditorRecycler) {
+    host.canvas.addEventListener('pointerdown', this.clear);
+  }
+
+  private get master() {
+    return this.host.master;
+  }
+
+  selectAll() {
+    this.master.update(
+      () => {
+        const root = $getRoot();
+        root.select(0, root.getChildrenSize());
+      },
+      { discrete: true, tag: VIRTUAL_SELECTION_TAG },
+    );
+    this.active = true;
+    this.host.canvas.setAttribute(DOCUMENT_SELECTED_ATTRIBUTE, '');
+  }
+
+  clear = () => {
+    if (!this.active) return;
+    this.active = false;
+    this.host.canvas.removeAttribute(DOCUMENT_SELECTED_ATTRIBUTE);
+  };
+
+  /** Run `$edit` on the document editor's whole-document selection, then end it. */
+  private edit($edit: () => void) {
+    this.clear();
+    this.master.update(
+      () => {
+        if ($isRangeSelection($getSelection())) $edit();
+      },
+      { discrete: true },
+    );
+  }
+
+  private copy(event: unknown) {
+    const clipboardData = clipboardOf(event);
+    if (!clipboardData) return false;
+    (event as Event).preventDefault();
+    const data = this.master.read(() => $getClipboardDataFromSelection());
+    setLexicalClipboardDataTransfer(clipboardData, data);
+    // The document editor's own copy handlers (markdown text/plain) refine what was written.
+    this.master.dispatchCommand(COPY_COMMAND, event as ClipboardEvent);
+    return true;
+  }
+
+  /** The commands an island hands to the document while the whole document is selected. */
+  register(editor: LexicalEditor) {
+    const editable = () => this.host.options.editable === true;
+    const on = <P>(command: LexicalCommand<P>, listener: (payload: P) => boolean) =>
+      editor.registerCommand(command, listener, COMMAND_PRIORITY_CRITICAL);
+    const prevent = (event: unknown) => (event as Event | null)?.preventDefault?.();
+    const removeText = () => {
+      const selection = $getSelection();
+      if ($isRangeSelection(selection)) selection.removeText();
+    };
+    const end = () => {
+      this.clear();
+      return false;
+    };
+    const cleanups = [
+      on(SELECT_ALL_COMMAND, (event) => {
+        prevent(event);
+        this.selectAll();
+        return true;
+      }),
+      on(COPY_COMMAND, (event) => this.active && this.copy(event)),
+      on(CUT_COMMAND, (event) => {
+        if (!this.active || !editable() || !this.copy(event)) return false;
+        this.edit(removeText);
+        return true;
+      }),
+      ...[KEY_BACKSPACE_COMMAND, KEY_DELETE_COMMAND].map((command) =>
+        on(command, (event: KeyboardEvent | null) => {
+          if (!this.active || !editable()) return false;
+          prevent(event);
+          this.edit(removeText);
+          return true;
+        }),
+      ),
+      on(CONTROLLED_TEXT_INSERTION_COMMAND, (payload) => {
+        if (!this.active || !editable()) return false;
+        const text = typeof payload === 'string' ? payload : payload.data;
+        if (typeof payload !== 'string') payload.preventDefault();
+        if (text === null) return false;
+        this.edit(() => $getSelection()?.insertText(text));
+        return true;
+      }),
+      on(PASTE_COMMAND, (event) => {
+        const clipboardData = clipboardOf(event);
+        if (!this.active || !editable() || !clipboardData) return false;
+        prevent(event);
+        this.clear();
+        // The document editor's paste handlers (markdown, code detection) run first.
+        if (this.master.dispatchCommand(PASTE_COMMAND, event)) return true;
+        this.edit(() => {
+          const selection = $getSelection();
+          if (selection) $insertDataTransferForRichText(clipboardData, selection, this.master);
+        });
+        return true;
+      }),
+      ...[
+        KEY_ARROW_DOWN_COMMAND,
+        KEY_ARROW_LEFT_COMMAND,
+        KEY_ARROW_RIGHT_COMMAND,
+        KEY_ARROW_UP_COMMAND,
+        KEY_ESCAPE_COMMAND,
+      ].map((command) => on(command, end)),
+    ];
+    return () => cleanups.forEach((cleanup) => cleanup());
+  }
+
+  dispose() {
+    this.clear();
+    this.host.canvas.removeEventListener('pointerdown', this.clear);
+  }
+}

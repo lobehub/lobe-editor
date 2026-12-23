@@ -30,6 +30,15 @@ export const styles = createStaticStyles(({ css, cssVar }) => ({
       margin-block-end: calc(var(--lobe-markdown-margin-multiple) * 0.5em);
     }
 
+    /* Cmd+A selects the whole document in the document editor (document-selection.ts). */
+    &[data-document-selected] [data-virtual-editor-content] {
+      background-color: ${cssVar.controlItemBgActive};
+    }
+
+    &[data-document-selected] [data-virtual-editor-content] ::selection {
+      background-color: transparent;
+    }
+
     /* Document find paints matches with CSS Custom Highlights (see createDocumentFind). */
     ::highlight(lobe-editor-find) {
       background-color: ${cssVar.colorWarningBg};

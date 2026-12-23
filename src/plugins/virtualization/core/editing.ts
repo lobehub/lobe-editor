@@ -28,6 +28,8 @@ import type { IEditorKernel } from '@/types';
 
 import type { SerializedBlock } from '../utils/serialize';
 import { VIRTUAL_ISLAND_TAG_PREFIX } from './document';
+import { DocumentSelection } from './document-selection';
+import { relayDocumentServices } from './document-services';
 import { bindTags } from './island';
 import type { Slot } from './layout';
 import { IslandMerge } from './merge';
@@ -107,12 +109,15 @@ function $applySelection(points: SelectionPoints, topOf: (block: number) => Lexi
 export class IslandEditing {
   private owner?: number;
   readonly merge: IslandMerge;
+  /** Cmd+A: the whole document selected in the document editor. */
+  readonly all: DocumentSelection;
   /** Read-only islands keep their own UI state (a collapsed section) per row until it changes. */
   private local = new Map<string, { base: string; data: SerializedBlock[] }>();
 
   constructor(private readonly host: EditorRecycler) {
     host.canvas.addEventListener('focusin', this.onFocusIn);
     this.merge = new IslandMerge(host, () => this.owner);
+    this.all = new DocumentSelection(host);
   }
 
   get editable() {
@@ -148,6 +153,8 @@ export class IslandEditing {
       : undefined;
     if (relay) island.release.push(relay);
     island.release.push(
+      this.all.register(editor),
+      relayDocumentServices(host, island, editor),
       editor.registerUpdateListener((payload) => this.onIslandUpdate(slot, island, payload)),
       editor.registerCommand(
         UNDO_COMMAND,
@@ -385,5 +392,6 @@ export class IslandEditing {
   dispose() {
     this.host.canvas.removeEventListener('focusin', this.onFocusIn);
     this.merge.dispose();
+    this.all.dispose();
   }
 }
