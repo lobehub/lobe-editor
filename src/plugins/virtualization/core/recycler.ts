@@ -113,6 +113,7 @@ export class EditorRecycler {
     if (this.viewport instanceof HTMLElement) this.observer.observe(this.viewport);
     this.viewport.addEventListener('scroll', this.onScroll, { passive: true });
     window.addEventListener('resize', this.onScroll);
+    document.addEventListener('selectionchange', this.onSelectionChange);
     this.refresh(false);
   }
 
@@ -222,12 +223,24 @@ export class EditorRecycler {
     const first = this.heights.find(Math.max(0, y - buffer));
     const last = this.heights.find(y + height + buffer);
     const pinned = new Set<number>();
+    const selection = this.selectionEnds();
     for (const slot of this.pool.slots) {
-      if (!slot.active) continue;
-      // A focused block (a link, a code block's copy button) stays mounted while focused.
-      if (slot.element?.contains(document.activeElement)) pinned.add(slot.id);
+      if (!slot.active || !slot.element) continue;
+      // A focused block (a link, a code block's copy button) stays mounted while focused, and so
+      // do the blocks holding the ends of a text selection: parking or rebinding them would move
+      // the selection boundary and silently shorten what the reader copies.
+      if (
+        slot.element.contains(document.activeElement) ||
+        selection?.nodes.some((node) => slot.element!.contains(node))
+      )
+        pinned.add(slot.id);
     }
     const indices = Array.from({ length: last - first + 1 }, (_, i) => first + i);
+    // The rows between the selection ends, up to the cap, so the selected text stays contiguous.
+    const between = selection ? this.selectionRows(selection.nodes) : null;
+    if (between && between[1] - between[0] + 1 <= (this.options.selectionPinLimit ?? 200))
+      for (let index = between[0]; index <= between[1]; index++)
+        if (index < first || index > last) indices.push(index);
     const wanted = new Set(indices);
     const resumed = new Set<number>();
     for (const slot of this.pool.slots)
@@ -242,6 +255,31 @@ export class EditorRecycler {
       if (!this.pool.slots.some((slot) => slot.id === id)) this.dropIsland(id);
     if (changed) this.publish(sync);
   }
+
+  /** The DOM nodes at the ends of a non-collapsed selection inside the canvas, or null. */
+  private selectionEnds() {
+    const selection = document.getSelection?.();
+    if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
+    const nodes = [selection.anchorNode, selection.focusNode].filter(
+      (node): node is Node => !!node && this.canvas.contains(node),
+    );
+    return nodes.length ? { nodes } : null;
+  }
+
+  /** The row indices of the selection ends, ordered, when both are in mounted islands. */
+  private selectionRows(nodes: Node[]): [number, number] | null {
+    const rows = nodes.flatMap((node) => {
+      const slot = this.pool.slots.find((item) => item.active && item.element?.contains(node));
+      return slot ? [slot.index] : [];
+    });
+    if (rows.length < 2) return null;
+    return [Math.min(...rows), Math.max(...rows)];
+  }
+
+  private onSelectionChange = () => {
+    // A selection that ended releases the blocks it pinned on the next refresh.
+    if (!this.selectionEnds() && this.pool.slots.some((slot) => slot.active)) this.refresh();
+  };
 
   private dropIsland(id: number) {
     const island = this.islands.get(id);
@@ -446,6 +484,7 @@ export class EditorRecycler {
     cancelAnimationFrame(this.frame);
     this.viewport.removeEventListener('scroll', this.onScroll);
     window.removeEventListener('resize', this.onScroll);
+    document.removeEventListener('selectionchange', this.onSelectionChange);
     this.listeners.clear();
     for (const id of [...this.islands.keys()]) this.dropIsland(id);
     this.preserve.clear();

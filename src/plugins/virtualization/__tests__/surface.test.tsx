@@ -36,8 +36,10 @@ async function render({
   document: doc = documentJson(blocks),
   kernel = Editor.createEditor(),
   preserveCapacity = 0,
+  selectionPinLimit,
   wrap = (node) => node,
 }: {
+  selectionPinLimit?: number;
   wrap?: (node: ReactNode) => ReactNode;
   blocks?: number;
   document?: unknown;
@@ -56,6 +58,7 @@ async function render({
             overscan={0}
             preserveCapacity={preserveCapacity}
             scrollContainer={layout.viewport}
+            selectionPinLimit={selectionPinLimit}
           />
         </ReactEditor>,
       ),
@@ -277,6 +280,54 @@ describe('virtualized read-only surface', () => {
     expect(locator.element('rule')).toBeNull();
     await scrollTo(0);
     await vi.waitFor(() => expect(label()).toBe('Annuler|host'));
+  });
+
+  it('keeps the blocks holding a text selection mounted while the reader scrolls away', async () => {
+    const { locator } = await render();
+    const select = (from: string, to: string) => {
+      const selection = document.getSelection()!;
+      const start =
+        locator.element(from)!.firstChild!.firstChild ?? locator.element(from)!.firstChild!;
+      const end = locator.element(to)!.firstChild!.firstChild ?? locator.element(to)!.firstChild!;
+      selection.setBaseAndExtent(start, 1, end, 2);
+      document.dispatchEvent(new Event('selectionchange'));
+    };
+    act(() => select('b1', 'b4'));
+    const anchor = document.getSelection()!.anchorNode!;
+    await scrollTo(3000);
+    // Both ends and the rows between stay mounted, so the selection (and a copy of it) is whole.
+    expect(locator.element('b1')?.contains(anchor)).toBe(true);
+    expect(anchor.isConnected).toBe(true);
+    for (const id of ['b2', 'b3', 'b4']) expect(locator.element(id)).not.toBeNull();
+    expect(document.getSelection()!.toString()).toContain('ext 2');
+    // The view itself still mounts.
+    expect(locator.element('b31')).not.toBeNull();
+
+    // Once the selection is gone, the blocks are released.
+    act(() => {
+      document.getSelection()!.removeAllRanges();
+      document.dispatchEvent(new Event('selectionchange'));
+    });
+    await scrollTo(3100);
+    expect(locator.element('b1')).toBeNull();
+  });
+
+  it('keeps only the selection ends mounted past the pinned-row cap', async () => {
+    const { locator } = await render({ selectionPinLimit: 3 });
+    act(() => {
+      const selection = document.getSelection()!;
+      selection.setBaseAndExtent(
+        locator.element('b0')!.firstChild!.firstChild!,
+        0,
+        locator.element('b5')!.firstChild!.firstChild!,
+        1,
+      );
+      document.dispatchEvent(new Event('selectionchange'));
+    });
+    await scrollTo(3000);
+    expect(locator.element('b0')).not.toBeNull();
+    expect(locator.element('b5')).not.toBeNull();
+    expect(locator.element('b2')).toBeNull();
   });
 
   it('follows the document editor: a new document rebinds the mounted islands', async () => {
