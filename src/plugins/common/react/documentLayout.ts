@@ -1,3 +1,5 @@
+import { OUTSIDE_NESTED_CHAT } from './documentScope';
+
 /** Container name of a document-layout editor root. */
 export const DOCUMENT_CONTAINER_NAME = 'lobe-editor-document';
 /** Content width (px) from which a document editor uses the article layout. */
@@ -73,7 +75,7 @@ export const getDocumentLayoutCss = (layout: DocumentLayout): string => {
   --lobe-markdown-paragraph-gap: ${paragraphGap};
 }`;
   const heading = headings.map(
-    (h, i) => `h${i + 1} {
+    (h, i) => `h${i + 1}${OUTSIDE_NESTED_CHAT} {
   margin-block: calc(${h.marginTop} * var(--lobe-markdown-font-size)) ${h.marginBottom};
   font-size: ${h.fontSize};
   line-height: ${h.lineHeight};

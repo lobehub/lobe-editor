@@ -2,6 +2,7 @@ import { createStaticStyles, cx, keyframes } from '@lobehub/ui';
 
 import type { CommonPluginOptions } from '../plugin';
 import { DOCUMENT_CONTAINER_NAME, getDocumentTypographyCss } from './documentLayout';
+import { OUTSIDE_NESTED_CHAT as G } from './documentScope';
 import { styles as placeholderStyles } from './Placeholder/style';
 
 // Built outside the template: emotion inlines the styles of a bare registered class name.
@@ -245,6 +246,8 @@ export const styles = createStaticStyles(({ css, cssVar }) => {
    * direct children (content, placeholder) take the panel values, switched to
    * article from a 720px container or on a phone-width viewport
    * (see documentLayout.ts). Host overrides arrive as --common-*.
+   * Element rules carry G (OUTSIDE_NESTED_CHAT) so a chat editor nested in a
+   * document keeps its own look.
    */
   const documentContainer = css`
     container: ${DOCUMENT_CONTAINER_NAME} / inline-size;
@@ -254,38 +257,35 @@ export const styles = createStaticStyles(({ css, cssVar }) => {
       line-height: var(--lobe-markdown-line-height);
     }
 
+    /* Sits on the first paragraph, which starts flush in document layouts. */
     ${placeholderSelector} {
+      margin-block: 0;
       letter-spacing: normal;
     }
   `;
 
   const documentHeader = css`
-    h1,
-    h2,
-    h3,
-    h4,
-    h5,
-    h6 {
+    h1${G}, h2${G}, h3${G}, h4${G}, h5${G}, h6${G} {
       font-weight: 600;
     }
 
-    h1 {
+    h1${G} {
       font-weight: 700;
       letter-spacing: -0.015em;
     }
 
-    h2 {
+    h2${G} {
       font-weight: 650;
       letter-spacing: -0.01em;
     }
 
-    h6 {
+    h6${G} {
       color: ${cssVar.colorTextSecondary};
     }
 
     ${getDocumentTypographyCss()}
 
-    & :is(h1, h2, h3, h4, h5, h6):first-child {
+    & :is(h1, h2, h3, h4, h5, h6):first-child${G} {
       margin-block-start: 0;
     }
   `;
@@ -305,7 +305,7 @@ export const styles = createStaticStyles(({ css, cssVar }) => {
   `;
 
   const documentP = css`
-    p {
+    p${G} {
       margin-block: var(--lobe-markdown-paragraph-gap);
 
       &:first-child {
@@ -319,7 +319,7 @@ export const styles = createStaticStyles(({ css, cssVar }) => {
   `;
 
   const documentBlockquote = css`
-    .editor_quote {
+    .editor_quote${G} {
       margin-block: var(--lobe-markdown-paragraph-gap);
       margin-inline: 0;
       padding-block: 0;
@@ -331,14 +331,22 @@ export const styles = createStaticStyles(({ css, cssVar }) => {
   `;
 
   /*
-   * The leading `& ` is needed: stylis attaches a selector that starts with `:` to the class itself.
    * The block after a heading starts flush, so the heading's own (smaller)
-   * bottom margin sets the gap. :not(:first-child) lifts the specificity above
-   * plugin block rules such as .editor_listUnordered.<list> (a following
-   * sibling is never a first child, so it matches every block).
+   * bottom margin sets the gap. The second selector covers the first child of
+   * that block: a decorator's inner element (code block, hr) or a list's first
+   * item, whose top margin would otherwise collapse through into the gap.
+   * Weight (0,2,1) beats every plugin document rule, which inDocumentLayout()
+   * keeps at the plugin selector's own weight. The leading `& ` is needed:
+   * stylis attaches a selector that starts with `:` to the class itself.
    */
   const documentAfterHeading = css`
-    & :is(h1, h2, h3, h4, h5, h6) + :not(:first-child) {
+    &
+      :is(h1, h2, h3, h4, h5, h6)
+      + :not(:first-child)${G},
+      &
+      :is(h1, h2, h3, h4, h5, h6)
+      + *
+      > :first-child${G} {
       margin-block-start: 0;
     }
   `;

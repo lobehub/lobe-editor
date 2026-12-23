@@ -24,9 +24,9 @@ describe('document layout mapping', () => {
 
     expect(article).toContain('--lobe-markdown-font-size: var(--common-font-size, 16px);');
     expect(article).toContain('--lobe-markdown-paragraph-gap: 1.25em;');
-    expect(article).toMatch(/h1 {[^}]*font-size: 1\.875em;/);
+    expect(article).toMatch(/h1[^{]* {[^}]*font-size: 1\.875em;/);
     expect(panel).toContain('--lobe-markdown-font-size: var(--common-font-size, 14px);');
-    expect(panel).toMatch(/h1 {[^}]*font-size: 1\.7143em;/);
+    expect(panel).toMatch(/h1[^{]* {[^}]*font-size: 1\.7143em;/);
     for (const css of [article, panel]) {
       expect(css).toContain('--lobe-markdown-line-height: var(--common-line-height, 1.75);');
     }
