@@ -3,7 +3,7 @@
 import { cx } from '@lobehub/ui';
 import { memo, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 
-import Editor from '@/editor-kernel';
+import Editor, { EDITOR_THEME_KEY } from '@/editor-kernel';
 import { useLexicalComposerContext } from '@/editor-kernel/react/react-context';
 import { CommonPlugin } from '@/plugins/common/plugin';
 import { getMarkdownThemeStyles, styles as commonStyles } from '@/plugins/common/react/style';
@@ -23,11 +23,24 @@ type RecyclerState =
 
 const DEFAULT_DOCUMENT_OPTIONS = { keepId: true };
 
-/** An island kernel with the document editor's plugins and configs. */
+/**
+ * An island kernel with the document editor's plugins and configs. It translates through the
+ * document editor, so a locale registered there (before or after the island exists) is the one
+ * its decorators show, and it takes over theme classes the document editor set at runtime.
+ * React context reaches island decorators on its own: islands render through portals inside this
+ * component's tree.
+ */
 function islandFactory(master: IEditor) {
   return () => {
     const island = Editor.createEditor();
     island.registerPlugins((master as IEditorKernel).getPlugins());
+    island.t = ((key, params) => master.t(key, params)) as IEditor['t'];
+    island.on('initialized', () => {
+      const own = island.getTheme() as Record<string, unknown>;
+      for (const [key, value] of Object.entries(master.getTheme() as Record<string, unknown>))
+        if (key !== EDITOR_THEME_KEY && own[key] !== value)
+          island.updateTheme(key, value as string | Record<string, string>);
+    });
     return island;
   };
 }
