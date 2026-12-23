@@ -6,6 +6,7 @@ import {
   COPY_COMMAND,
   KEY_ARROW_LEFT_COMMAND,
   KEY_BACKSPACE_COMMAND,
+  KEY_ENTER_COMMAND,
   type LexicalEditor,
   PASTE_COMMAND,
   SELECT_ALL_COMMAND,
@@ -249,6 +250,59 @@ describe('select all on the virtualized surface', () => {
     });
     await settle();
     expect(texts(master)).toEqual(['pasted']);
+  });
+
+  it('replaces the whole document with text typed natively (beforeinput)', async () => {
+    const { canvas, island, master } = await render();
+    await act(() => {
+      pressSelectAll(island);
+    });
+    const input = new InputEvent('beforeinput', {
+      bubbles: true,
+      cancelable: true,
+      data: 'y',
+      inputType: 'insertText',
+    });
+    await act(() => {
+      island.getRootElement()!.dispatchEvent(input);
+    });
+    await settle();
+    expect(input.defaultPrevented).toBe(true);
+    expect(texts(master)).toEqual(['y']);
+    expect(canvas.hasAttribute('data-document-selected')).toBe(false);
+  });
+
+  it('replaces the whole document with an empty block on Enter', async () => {
+    const { island, master } = await render();
+    await act(() => {
+      pressSelectAll(island);
+    });
+    const enter = key('Enter');
+    await act(() => {
+      island.dispatchCommand(KEY_ENTER_COMMAND, enter);
+    });
+    await settle();
+    expect(enter.defaultPrevented).toBe(true);
+    expect(texts(master)).toEqual(['', '']);
+  });
+
+  it('ends the document selection when an IME composition starts, leaving the document', async () => {
+    const { canvas, island, master } = await render();
+    await act(() => {
+      pressSelectAll(island);
+    });
+    await act(() => {
+      island
+        .getRootElement()!
+        .dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    });
+    expect(canvas.hasAttribute('data-document-selected')).toBe(false);
+    expect(texts(master)).toHaveLength(60);
+    // A Backspace after that edits the block, not the page.
+    await act(() => {
+      island.dispatchCommand(KEY_BACKSPACE_COMMAND, key('Backspace'));
+    });
+    expect(texts(master).length).toBeGreaterThan(50);
   });
 
   it('ends with a caret move, leaving the document unchanged', async () => {

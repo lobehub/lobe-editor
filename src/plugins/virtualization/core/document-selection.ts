@@ -18,6 +18,7 @@ import {
   KEY_ARROW_UP_COMMAND,
   KEY_BACKSPACE_COMMAND,
   KEY_DELETE_COMMAND,
+  KEY_ENTER_COMMAND,
   KEY_ESCAPE_COMMAND,
   type LexicalCommand,
   type LexicalEditor,
@@ -52,7 +53,34 @@ export class DocumentSelection {
 
   constructor(private readonly host: EditorRecycler) {
     host.canvas.addEventListener('pointerdown', this.clear);
+    host.canvas.addEventListener('beforeinput', this.onBeforeInput, true);
+    host.canvas.addEventListener('compositionstart', this.clear, true);
   }
+
+  /**
+   * Text typed while the whole document is selected replaces it. The island keeps a collapsed
+   * caret (Cmd+A was not left to the browser), so the browser would insert there natively, with
+   * no Lexical command to intercept: input is taken here, before it reaches the island. An IME
+   * composition cannot be redirected once started; it ends the document selection instead.
+   */
+  private onBeforeInput = (event: InputEvent) => {
+    if (!this.active || this.host.options.editable !== true) return;
+    const type = event.inputType;
+    if (!type.startsWith('insert') && !type.startsWith('delete')) return;
+    // Paste and drop arrive as their own events (PASTE_COMMAND below).
+    if (type === 'insertFromPaste' || type === 'insertFromDrop') return;
+    event.preventDefault();
+    event.stopPropagation();
+    const text = type === 'insertText' || type === 'insertReplacementText' ? event.data : null;
+    const paragraph = type === 'insertParagraph' || type === 'insertLineBreak';
+    this.edit(() => {
+      const selection = $getSelection();
+      if (!$isRangeSelection(selection)) return;
+      selection.removeText();
+      if (text) selection.insertText(text);
+      else if (paragraph) selection.insertParagraph();
+    });
+  };
 
   private get master() {
     return this.host.master;
@@ -173,6 +201,17 @@ export class DocumentSelection {
         this.edit(() => $getSelection()?.insertText(text));
         return true;
       }),
+      on(KEY_ENTER_COMMAND, (event) => {
+        if (!this.active || !editable()) return false;
+        prevent(event);
+        this.edit(() => {
+          const selection = $getSelection();
+          if (!$isRangeSelection(selection)) return;
+          selection.removeText();
+          selection.insertParagraph();
+        });
+        return true;
+      }),
       on(PASTE_COMMAND, (event) => {
         const clipboardData = clipboardOf(event);
         if (!this.active || !editable() || !clipboardData) return false;
@@ -200,5 +239,7 @@ export class DocumentSelection {
   dispose() {
     this.clear();
     this.host.canvas.removeEventListener('pointerdown', this.clear);
+    this.host.canvas.removeEventListener('beforeinput', this.onBeforeInput, true);
+    this.host.canvas.removeEventListener('compositionstart', this.clear, true);
   }
 }
