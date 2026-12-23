@@ -397,6 +397,17 @@ describe('virtualized read-only surface', () => {
     window.location.hash = '';
   });
 
+  it('does not record island rebinds in island undo history (it would grow with every scroll)', async () => {
+    const { controller } = await render({ blocks: 120 });
+    for (let pass = 0; pass < 2; pass++)
+      for (let top = 0; top <= 11_000; top += 700) await scrollTo(top);
+    const stacks = [...controller.islands.values()].map(
+      (island) => island.kernel.getHistoryState().undoStack.length,
+    );
+    expect(stacks.length).toBeGreaterThan(0);
+    expect(Math.max(...stacks)).toBe(0);
+  }, 20_000);
+
   it('follows the document editor: a new document rebinds the mounted islands', async () => {
     const { kernel, locator } = await render();
     await act(async () => {
