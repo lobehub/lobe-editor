@@ -88,9 +88,16 @@ export default () => {
   useEffect(() => {
     const scroller = scrollRef.current;
     if (!scroller || !lexical) return;
+    let frame = 0;
+    // Once a frame, and without serializing the document: this runs on every edit.
     const count = () => {
-      setMounted(scroller.querySelectorAll(BLOCK_SELECTOR).length);
-      setBlocks(lexical.getEditorState().toJSON().root.children.length);
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        setMounted(scroller.querySelectorAll(BLOCK_SELECTOR).length);
+        const state = lexical.getEditorState();
+        setBlocks(state.read(() => (state._nodeMap.get('root') as any).getChildrenSize()));
+      });
     };
     const stop = locator?.subscribe(count);
     const stopUpdates = lexical.registerUpdateListener(count);
@@ -100,6 +107,7 @@ export default () => {
       stop?.();
       stopUpdates();
       scroller.removeEventListener('scroll', count);
+      cancelAnimationFrame(frame);
     };
   }, [lexical, locator]);
 
