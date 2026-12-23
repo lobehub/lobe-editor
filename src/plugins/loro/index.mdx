@@ -79,6 +79,6 @@ Import the room's state into the doc before creating the editor: a doc that is e
 | --- | --- |
 | getState / subscribe | The doc, binding, provider, presence and remote cursors |
 | applyExternalEditorData(editorData) | Reconcile a server snapshot into the shared document; returns whether it changed |
-| getTitle / setTitle / subscribeTitle | The `meta` map's title; `subscribeTitle` reports remote changes only |
+| getTitle / setTitle / subscribeTitle | The `meta` map's title. `setTitle` is never undone by the editor's undo; `subscribeTitle` reports titles this peer did not set (remote, or an undo of a raw meta write) |
 | getTreeId / getNodeKey | Map between Lexical node keys and Loro TreeIDs |
 | getAwarenessUsers / subscribeAwarenessUsers | Peers' presence |
