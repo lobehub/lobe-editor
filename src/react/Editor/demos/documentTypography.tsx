@@ -63,7 +63,7 @@ export default () => {
   const [json, setJson] = useState<SerializedEditorState | null>(null);
 
   return (
-    <Flexbox gap={16} style={{ padding: 16 }}>
+    <Flexbox gap={16} style={{ boxSizing: 'border-box', padding: 16, width: '100%' }}>
       <Flexbox align={'center'} gap={12} horizontal wrap={'wrap'}>
         <Segmented
           onChange={(value) => setWidth(Number(value))}
@@ -82,7 +82,7 @@ export default () => {
           Container width {width}px, variant {variant}
         </Text>
       </Flexbox>
-      <div data-testid={'document-editor'} style={{ maxWidth: '100%', width }}>
+      <div data-testid={'document-editor'} style={{ maxWidth: width, width: '100%' }}>
         <Editor
           content={content}
           editor={editor}
@@ -104,7 +104,7 @@ export default () => {
         />
       </div>
       <Text strong>LexicalRenderer (read-only)</Text>
-      <div data-testid={'document-renderer'} style={{ maxWidth: '100%', width }}>
+      <div data-testid={'document-renderer'} style={{ maxWidth: width, width: '100%' }}>
         {json && <LexicalRenderer value={json} variant={variant} />}
       </div>
     </Flexbox>

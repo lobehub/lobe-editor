@@ -30,7 +30,7 @@ Editor is a powerful and extensible rich text editor component designed for mode
 
 ## Document Typography
 
-With the default `variant`, the editor picks its document layout from its own width, so a host does not pass anything. At 720px and wider it uses the **article** layout (16px / 1.75 body, headings 30 / 24 / 20px); narrower editors, such as side panels and modals, use the **panel** layout (14px / 1.75 body, headings 24 / 20 / 17px). Headings get more space above than below and the block after a heading starts flush. Quotes and alerts use a 2px bar without a tint, `---` is a short centred rule, and tables use 0.875em tabular numbers. `LexicalRenderer` uses the same layouts. `variant="chat"` keeps the compact chat layout.
+With the default `variant`, the editor picks its document layout from its own width, so a host does not pass anything. At 720px and wider it uses the **article** layout (16px / 1.75 body, headings 30 / 24 / 20px); narrower editors, such as side panels and modals, use the **panel** layout (14px / 1.75 body, headings 24 / 20 / 17px). On a phone-width viewport (640px or less) the editor is the page, so it uses the article layout whatever its own width. Headings get more space above than below and the block after a heading starts flush. Quotes and alerts use a 2px bar without a tint, `---` is a short centred rule, and tables use 0.875em tabular numbers. `LexicalRenderer` uses the same layouts. `variant="chat"` keeps the compact chat layout.
 
 `theme.fontSize` and `theme.lineHeight` override both layouts; `theme.headerMultiple` only affects the chat variant.
 
@@ -100,7 +100,7 @@ Force all pasted content to be inserted as plain text, stripping any rich text f
 | slashPlacement | Force slash menu placement, skipping auto-flip detection | `'bottom' \| 'top'` | - |
 | style | Custom inline styles | `CSSProperties` | - |
 | type | Content format type | `string` | `'json'` |
-| variant | `'default'`: document layout chosen by the editor's width (article from 720px, panel below); `'chat'`: compact chat layout | `'default' \| 'chat'` | `'default'` |
+| variant | `'default'`: document layout chosen by the editor's width (article from 720px or on a viewport of 640px or less, panel otherwise); `'chat'`: compact chat layout | `'default' \| 'chat'` | `'default'` |
 
 ### EditorPlugin
 

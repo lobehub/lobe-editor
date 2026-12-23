@@ -104,6 +104,6 @@ headings?.toggleFolded(headingNodeKey);
 | enableHeadingFold | Hover toggle that folds the section under a heading | `boolean` | `true` (`false` for `variant="chat"`) |
 | getHeadingLink | Build the link copied by the heading "copy link" action | `(slug: string) => string` | current URL with `#slug` |
 | theme | Text theme | `PlainTextTheme` | - |
-| variant | `'default'`: document layout chosen by the editor's width (article from 720px, panel below); `'chat'`: compact chat layout | `PlainTextVariant` | `'default'` |
+| variant | `'default'`: document layout chosen by the editor's width (article from 720px or on a viewport of 640px or less, panel otherwise); `'chat'`: compact chat layout | `PlainTextVariant` | `'default'` |
 | value | Text content | `string` | - |
 | onChange | Change handler | `(value: string) => void` | - |

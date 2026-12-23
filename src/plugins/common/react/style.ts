@@ -1,12 +1,8 @@
 import { createStaticStyles, cx, keyframes } from '@lobehub/ui';
 
 import type { CommonPluginOptions } from '../plugin';
+import { DOCUMENT_CONTAINER_NAME, getDocumentTypographyCss } from './documentLayout';
 import { styles as placeholderStyles } from './Placeholder/style';
-
-/** Container name of a document-layout editor root. */
-export const DOCUMENT_CONTAINER_NAME = 'lobe-editor-document';
-/** Content width (px) from which a document editor uses the article layout. */
-export const DOCUMENT_ARTICLE_MIN_WIDTH = 720;
 
 // Built outside the template: emotion inlines the styles of a bare registered class name.
 const placeholderSelector = `.${placeholderStyles.placeholder}`;
@@ -245,27 +241,17 @@ export const styles = createStaticStyles(({ css, cssVar }) => {
   `;
 
   /*
-   * Document layouts (every variant but chat). The root is a size container and
-   * its direct children (content, placeholder) take the panel values below 720px
-   * and the article values from 720px up. Host overrides arrive as --common-*.
+   * Document layouts (every variant but chat). The root is a size container; its
+   * direct children (content, placeholder) take the panel values, switched to
+   * article from a 720px container or on a phone-width viewport
+   * (see documentLayout.ts). Host overrides arrive as --common-*.
    */
   const documentContainer = css`
     container: ${DOCUMENT_CONTAINER_NAME} / inline-size;
 
     > * {
-      --lobe-markdown-font-size: var(--common-font-size, 14px);
-      --lobe-markdown-line-height: var(--common-line-height, 1.75);
-      --lobe-markdown-paragraph-gap: 1.1429em;
-
       font-size: var(--lobe-markdown-font-size);
       line-height: var(--lobe-markdown-line-height);
-    }
-
-    @container ${DOCUMENT_CONTAINER_NAME} (min-width: ${DOCUMENT_ARTICLE_MIN_WIDTH}px) {
-      > * {
-        --lobe-markdown-font-size: var(--common-font-size, 16px);
-        --lobe-markdown-paragraph-gap: 1.25em;
-      }
     }
 
     ${placeholderSelector} {
@@ -273,7 +259,6 @@ export const styles = createStaticStyles(({ css, cssVar }) => {
     }
   `;
 
-  // Panel heading scale (14px body: 24 / 20 / 17 / 14px), article values below.
   const documentHeader = css`
     h1,
     h2,
@@ -285,76 +270,20 @@ export const styles = createStaticStyles(({ css, cssVar }) => {
     }
 
     h1 {
-      margin-block: calc(2.5714 * var(--lobe-markdown-font-size)) 0.5em;
-      font-size: 1.7143em;
       font-weight: 700;
-      line-height: 1.35;
       letter-spacing: -0.015em;
     }
 
     h2 {
-      margin-block: calc(2.5714 * var(--lobe-markdown-font-size)) 0.5em;
-      font-size: 1.4286em;
       font-weight: 650;
-      line-height: 1.4;
       letter-spacing: -0.01em;
-    }
-
-    h3 {
-      margin-block: calc(1.7143 * var(--lobe-markdown-font-size)) 0.3529em;
-      font-size: 1.2143em;
-      line-height: 1.45;
-    }
-
-    h4,
-    h5,
-    h6 {
-      margin-block: calc(1.4286 * var(--lobe-markdown-font-size)) 0.4286em;
-      font-size: 1em;
-      line-height: 1.5;
     }
 
     h6 {
       color: ${cssVar.colorTextSecondary};
     }
 
-    @container ${DOCUMENT_CONTAINER_NAME} (min-width: ${DOCUMENT_ARTICLE_MIN_WIDTH}px) {
-      h1 {
-        margin-block: calc(2.5 * var(--lobe-markdown-font-size)) 0.6em;
-        font-size: 1.875em;
-        line-height: 1.2667;
-      }
-
-      h2 {
-        margin-block: calc(2.2 * var(--lobe-markdown-font-size)) 0.5em;
-        font-size: 1.5em;
-        line-height: 1.3333;
-      }
-
-      h3 {
-        margin-block: calc(2 * var(--lobe-markdown-font-size)) 0.4em;
-        font-size: 1.25em;
-        line-height: 1.4;
-      }
-
-      h4 {
-        margin-block: calc(1.8 * var(--lobe-markdown-font-size)) 0.35em;
-        font-size: 1.0625em;
-        line-height: 1.5294;
-      }
-
-      h5 {
-        margin-block: calc(1.8 * var(--lobe-markdown-font-size)) 0.3em;
-        font-size: 1em;
-        line-height: 1.35;
-      }
-
-      h6 {
-        margin-block: calc(1.8 * var(--lobe-markdown-font-size)) 0.25em;
-        font-size: 0.875em;
-        line-height: 1.35;
-      }
-    }
+    ${getDocumentTypographyCss()}
 
     & :is(h1, h2, h3, h4, h5, h6):first-child {
       margin-block-start: 0;
