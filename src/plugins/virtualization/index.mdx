@@ -50,7 +50,9 @@ With `editable`, islands accept input and write each edit back to the document e
 - Undo and redo run on the document editor. The island holding the caret mirrors its selection there, so document-level plugins (the slash menu, collaboration presence, toolbars) act where the caret is, and a document change made there (an undo, a block inserted from a menu) puts the caret back into the right island. Keys a document-level menu listens for are relayed to islands (`Kernel.relayHighCommands`).
 - Backspace at a block's start and Delete at its end join rows; Shift+Arrow at an island edge, a drag or Shift+click extend one island across rows (up to `selectionMergeLimit`), and it splits back once the selection collapses.
 - An island composing text (IME) is not rebound; a document change that arrives meanwhile is applied when the composition ends.
-- Each mounted row has a drag handle; dropping moves the node in the document editor.
+- Each mounted row has a handle: dragging moves the node in the document editor; a click opens the document editor's block menu (`BlockPlugin`, `IBlockMenuService` items) for that row, with the island's editor in the menu context.
+- Cmd+A selects the whole document in the document editor, mounted or not; copy (Lexical JSON plus markdown or plain text), cut, Backspace/Delete, typing and paste act on all of it. A caret move, a click or Escape ends it.
+- The floating format toolbar (`ReactToolbarPlugin`) follows a text selection in any island; footnote numbers and the CodeMirror edit lock are the document's, not the island's.
 - Read-only islands keep their own UI state (a collapsed section) for a row until its content changes.
 
 <Demo isolated layout="bare" of={DemoEditing} />
