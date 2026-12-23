@@ -1,0 +1,267 @@
+// Ported from @haklex/rich-collab-loro (MIT, https://github.com/Innei/haklex).
+import {
+  $getRoot,
+  $isElementNode,
+  $isTextNode,
+  $parseSerializedNode,
+  type ElementNode,
+  type LexicalEditor,
+  type LexicalNode,
+  type SerializedEditorState,
+  type SerializedLexicalNode,
+} from 'lexical';
+import type { LoroDoc } from 'loro-crdt';
+
+import { inheritMissingSerializedNodeIds } from '@/plugins/common/node/node-id';
+
+import { createLoroBinding } from './binding';
+import { stable } from './stable';
+
+export type Json = SerializedLexicalNode & {
+  $?: { properties?: { nodeId?: string } };
+  children?: Json[];
+  text?: string;
+};
+
+export type Frontiers = ReturnType<LoroDoc['frontiers']>;
+
+export const LOCAL_KEYS = ['textFormat', 'textStyle'] as const;
+const DERIVED_KEYS: Record<string, string[]> = { listitem: ['value'] };
+
+function withoutDerived(json: Json): Record<string, unknown> {
+  const { children: _children, text: _text, ...rest } = json;
+  for (const key of LOCAL_KEYS) delete (rest as Record<string, unknown>)[key];
+  for (const key of DERIVED_KEYS[json.type] ?? []) delete (rest as Record<string, unknown>)[key];
+  return rest;
+}
+
+function shallow(json: Json): string {
+  return stable(withoutDerived(json));
+}
+
+function $serialize(node: LexicalNode): Json {
+  const json = node.getLatest().exportJSON() as Json;
+  if ($isElementNode(node)) json.children = node.getChildren().map($serialize);
+  return json;
+}
+
+export function lcs(a: string[], b: string[]): Array<[number, number]> {
+  const aLen = a.length;
+  const bLen = b.length;
+  const minLen = Math.min(aLen, bLen);
+
+  let prefix = 0;
+  while (prefix < minLen && a[prefix] === b[prefix]) prefix++;
+
+  let suffix = 0;
+  const maxSuffix = minLen - prefix;
+  while (suffix < maxSuffix && a[aLen - 1 - suffix] === b[bLen - 1 - suffix]) suffix++;
+
+  const pairs: Array<[number, number]> = [];
+  for (let k = 0; k < prefix; k++) pairs.push([k, k]);
+
+  const m = aLen - prefix - suffix;
+  const n = bLen - prefix - suffix;
+  if (m > 0 && n > 0) {
+    const cols = n + 1;
+    const table = new Int32Array((m + 1) * cols);
+    for (let i = m - 1; i >= 0; i--) {
+      const ai = a[prefix + i];
+      const row = i * cols;
+      const nextRow = (i + 1) * cols;
+      for (let j = n - 1; j >= 0; j--) {
+        table[row + j] =
+          ai === b[prefix + j]
+            ? table[nextRow + j + 1] + 1
+            : Math.max(table[nextRow + j], table[row + j + 1]);
+      }
+    }
+    let i = 0;
+    let j = 0;
+    while (i < m && j < n) {
+      if (a[prefix + i] === b[prefix + j]) {
+        pairs.push([prefix + i, prefix + j]);
+        i++;
+        j++;
+      } else if (table[(i + 1) * cols + j] >= table[i * cols + j + 1]) {
+        i++;
+      } else {
+        j++;
+      }
+    }
+  }
+
+  for (let k = 0; k < suffix; k++) {
+    pairs.push([aLen - suffix + k, bLen - suffix + k]);
+  }
+  return pairs;
+}
+
+// Replacing a node deletes its Loro tree node, and with it any child a peer
+// inserted concurrently; update in place whenever the node class can absorb the change.
+export function $updateInPlace(node: LexicalNode, target: Json): boolean {
+  const props = withoutDerived(target);
+  const updated = node.updateFromJSON(props as never);
+  return shallow(updated.exportJSON() as Json) === shallow(target);
+}
+
+function $update(node: LexicalNode, current: Json, target: Json): LexicalNode {
+  if ($isTextNode(node)) {
+    if (shallow(current) !== shallow(target)) {
+      node.updateFromJSON({ ...target, text: node.getTextContent() } as never);
+    }
+    if (node.getTextContent() !== target.text) node.setTextContent(target.text ?? '');
+    return node;
+  }
+  if ($isElementNode(node)) {
+    let element: ElementNode = node;
+    if (shallow(current) !== shallow(target) && !$updateInPlace(node, target)) {
+      const replacement = $parseSerializedNode({ ...target, children: [] } as Json);
+      if (!$isElementNode(replacement)) return node;
+      node.replace(replacement, true);
+      element = replacement;
+    }
+    $reconcileChildren(element, target.children ?? []);
+    return element;
+  }
+  if (stable(current) === stable(target) || $updateInPlace(node, target)) return node;
+  const replacement = $parseSerializedNode(target);
+  node.replace(replacement);
+  return replacement;
+}
+
+// A target without an id (Markdown, an agent's LiteXML) edits the block it pairs with;
+// dropping the id would have the node-id transform mint a new one on every peer.
+function keepNodeId(current: Json, target: Json): Json {
+  const nodeId = nodeIdOf(current);
+  if (nodeId === undefined || nodeIdOf(target) !== undefined) return target;
+  return { ...target, $: { ...target.$, properties: { ...target.$?.properties, nodeId } } };
+}
+
+/** lobe-editor keeps a block's durable id in NodeState at `$.properties.nodeId`. */
+export function nodeIdOf(json: Json): string | undefined {
+  const nodeId = json.$?.properties?.nodeId;
+  return typeof nodeId === 'string' && nodeId.length > 0 ? nodeId : undefined;
+}
+
+export function pairable(current: Json, target: Json): boolean {
+  if (current.type !== target.type) return false;
+  const a = nodeIdOf(current);
+  const b = nodeIdOf(target);
+  return a === undefined || b === undefined || a === b;
+}
+
+function $reconcileChildren(
+  parent: ElementNode,
+  targets: Json[],
+  precomputed?: {
+    current: LexicalNode[];
+    currentJson: Json[];
+    currentStable: string[];
+    targetStable: string[];
+  },
+): void {
+  const current = precomputed?.current ?? parent.getChildren();
+  const currentJson = precomputed?.currentJson ?? current.map($serialize);
+  const currentStable = precomputed?.currentStable ?? currentJson.map(stable);
+  const targetStable = precomputed?.targetStable ?? targets.map(stable);
+  const pairs = lcs(currentStable, targetStable);
+  const result: LexicalNode[] = [];
+  let ci = 0;
+  let tj = 0;
+  for (const [i, j] of [...pairs, [current.length, targets.length] as [number, number]]) {
+    const pending = Array.from({ length: i - ci }, (_, k) => ci + k);
+    for (let t = tj; t < j; t++) {
+      const target = targets[t];
+      const blockId = nodeIdOf(target);
+      let slot =
+        blockId === undefined
+          ? -1
+          : pending.findIndex(
+              (c) => nodeIdOf(currentJson[c]) === blockId && pairable(currentJson[c], target),
+            );
+      if (slot === -1) slot = pending.findIndex((c) => pairable(currentJson[c], target));
+      if (slot === -1) {
+        result.push($parseSerializedNode(target));
+      } else {
+        const [c] = pending.splice(slot, 1);
+        result.push($update(current[c], currentJson[c], keepNodeId(currentJson[c], target)));
+      }
+    }
+    if (i < current.length) result.push(current[i]);
+    ci = i + 1;
+    tj = j + 1;
+  }
+  const kept = new Set(result.map((node) => node.getKey()));
+  for (const node of parent.getChildren()) {
+    if (!kept.has(node.getKey())) node.remove(true);
+  }
+  let prevNode: LexicalNode | null = null;
+  let cursor: LexicalNode | null = parent.getFirstChild();
+  for (const node of result) {
+    if (cursor && cursor.is(node)) {
+      prevNode = node;
+      cursor = node.getNextSibling();
+      continue;
+    }
+    if (prevNode) {
+      prevNode.insertAfter(node);
+    } else {
+      const first = parent.getFirstChild();
+      if (first) first.insertBefore(node);
+      else parent.append(node);
+    }
+    prevNode = node;
+    cursor = node.getNextSibling();
+  }
+}
+
+export function $reconcileRoot(target: SerializedEditorState['root']): void {
+  const root = $getRoot();
+  const targetJson = structuredClone(target) as unknown as Json;
+  // Unchanged blocks of an id-less target keep their ids, so re-applying a document is a no-op.
+  inheritMissingSerializedNodeIds($serialize(root), targetJson);
+  if (shallow(root.getLatest().exportJSON() as Json) !== shallow(targetJson)) {
+    root.updateFromJSON(target);
+  }
+  const current = root.getChildren();
+  const currentJson = current.map($serialize);
+  const currentStable = currentJson.map(stable);
+  const currentStableSet = new Set(currentStable);
+  const rawTargets = targetJson.children ?? [];
+  const normalized: Json[] = [];
+  const targetStable: string[] = [];
+  for (const child of rawTargets) {
+    const rawKey = stable(child);
+    if (currentStableSet.has(rawKey)) {
+      normalized.push(child);
+      targetStable.push(rawKey);
+    } else {
+      const norm = $serialize($parseSerializedNode(child));
+      normalized.push(norm);
+      targetStable.push(stable(norm));
+    }
+  }
+  $reconcileChildren(root, normalized, {
+    current,
+    currentJson,
+    currentStable,
+    targetStable,
+  });
+}
+
+export function editAtVersion(
+  doc: LoroDoc,
+  frontiers: Frontiers,
+  createEditor: () => LexicalEditor,
+  target: SerializedEditorState,
+  commitMessage?: string,
+): Uint8Array {
+  const fork = doc.forkAt(frontiers);
+  const editor = createEditor();
+  const binding = createLoroBinding(editor, fork, { commitMessage });
+  const from = fork.oplogVersion();
+  editor.update(() => $reconcileRoot(target.root), { discrete: true });
+  binding.dispose();
+  return fork.export({ from, mode: 'update' });
+}
