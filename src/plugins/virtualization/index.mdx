@@ -1,10 +1,12 @@
 ---
 title: Virtualization
-description: Read-only virtualized surface for long documents. Only the top-level blocks near the viewport are mounted, each in a recycled island editor, with a block locator and state-indexed find that work on unmounted blocks.
+description: Virtualized surface for long documents. Only the top-level blocks near the viewport are mounted, each in a recycled island editor; edits, collaboration and find work on the whole document through the document editor and a block locator.
 category: Plugins
 status: experimental
 ---
 
+import DemoCollab from './demos/collab.tsx?demo';
+import DemoEditing from './demos/editing.tsx?demo';
 import DemoIndex from './demos/index.tsx?demo';
 
 ## Introduction
@@ -13,7 +15,7 @@ A long document (thousands of blocks) is slow to open when every block is render
 
 Blocks are addressed by their `$.properties.nodeId`. Islands load blocks exactly as stored: they never mint, repair or rewrite node ids; id normalization stays with the document editor, which sees every block.
 
-This release is **read-only**. Editing, collaboration and comments on a virtualized surface are not supported yet.
+The surface is read-only by default; pass `editable` to edit (see Editing).
 
 ## Basic Usage
 
@@ -39,9 +41,29 @@ const virtual = shouldVirtualize(editorData);
 </ReactEditor>;
 ```
 
+## Editing
+
+With `editable`, islands accept input and write each edit back to the document editor, which stays the single source of truth:
+
+- Edits update the document editor's nodes **in place** (`$syncNode`): blocks are matched by node id, so node keys, mounted decorators (a CodeMirror caret, a chart) and a collaboration binding's view of the node survive. A change of node type replaces the node.
+- New nodes (Enter, a pasted run) get their ids from the document editor, which sees every block and repairs duplicates; the island takes them back. Islands run `CommonPlugin` in `fragment` mode: no id normalization, no trailing paragraph, no history of their own.
+- Undo and redo run on the document editor. The island holding the caret mirrors its selection there, so document-level plugins (the slash menu, collaboration presence, toolbars) act where the caret is, and a document change made there (an undo, a block inserted from a menu) puts the caret back into the right island. Keys a document-level menu listens for are relayed to islands (`Kernel.relayHighCommands`).
+- Backspace at a block's start and Delete at its end join rows; Shift+Arrow at an island edge, a drag or Shift+click extend one island across rows (up to `selectionMergeLimit`), and it splits back once the selection collapses.
+- An island composing text (IME) is not rebound; a document change that arrives meanwhile is applied when the composition ends.
+- Each mounted row has a drag handle; dropping moves the node in the document editor.
+- Read-only islands keep their own UI state (a collapsed section) for a row until its content changes.
+
+<Demo isolated layout="bare" of={DemoEditing} />
+
+## Collaboration
+
+`LoroPlugin` and `YjsPlugin` stay on the document editor (`virtualIsland: 'exclude'`); islands are never bound. Remote edits update the document editor, and the rows they touch are synced into mounted islands in place. `ReactLoroPlugin` paints remote carets in the island that renders them, through the block locator.
+
+<Demo isolated layout="bare" of={DemoCollab} />
+
 ## Block locator
 
-`getBlockLocator(lexicalEditor)` (or the `useBlockLocator` hook) returns the locator of the surface rendering the document. It finds a block's element when mounted, its offset (measured or estimated) and reveals a block, mounting it first. Add `ReactBlockLocatorPlugin` to a standard `ReactPlainText` editor to get the same API there. The TOC service jumps to an unmounted heading through the locator.
+`getBlockLocator(lexicalEditor)` (or the `useBlockLocator` hook) returns the locator of the surface rendering the document. It finds a block's element when mounted, its offset (measured or estimated) and reveals a block, mounting it first. For comments and overlays it also turns document points into block text offsets (`textOffset`), reads a block's text whether it is mounted or not (`text`), and gives DOM ranges over block text or between document points in the island that renders them (`textRange`, `domRange`, positioned against `container`). Add `ReactBlockLocatorPlugin` to a standard `ReactPlainText` editor to get the same API there. The TOC service jumps to an unmounted heading through the locator.
 
 ## Find
 
@@ -59,6 +81,8 @@ const virtual = shouldVirtualize(editorData);
 | scrollContainer | The scrolling viewport; defaults to the nearest scrollable ancestor | `HTMLElement \| RefObject<HTMLElement> \| () => HTMLElement` | - |
 | overscan | Extra rendered pixels above and below the viewport | `number` | 1.5 × viewport |
 | preserveCapacity | Islands kept mounted after they scroll out of view | `number` | `32` |
+| editable | Islands accept edits and write them back to the document editor | `boolean` | `false` |
+| selectionMergeLimit | Rows one island may span while a selection or a join extends it | `number` | `200` |
 | estimateBlockHeight | First guess at a block's height before it is measured | `(block: SerializedBlock, width: number) => number` | built-in estimate |
 | className, style | Applied to the surface wrapper | - | - |
 | theme, variant | Same as `ReactPlainText` | - | - |
