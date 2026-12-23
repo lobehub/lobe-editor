@@ -1,5 +1,6 @@
 import {
   $getRoot,
+  type ElementNode,
   $getSelection,
   CONTROLLED_TEXT_INSERTION_COMMAND,
   COPY_COMMAND,
@@ -10,13 +11,15 @@ import {
   SELECT_ALL_COMMAND,
   UNDO_COMMAND,
 } from 'lexical';
+import { $createTableNodeWithDimensions, $isTableSelection } from '@lexical/table';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import Editor from '@/editor-kernel';
 import { ReactEditor } from '@/editor-kernel/react/react-editor';
-import type { IEditor } from '@/types';
+import { TablePlugin } from '@/plugins/table/plugin';
+import type { IEditor, IPlugin } from '@/types';
 
 import { getBlockLocator } from '../locator/registry';
 import { ReactVirtualizedPlainText } from '../react';
@@ -33,8 +36,8 @@ const settle = (ms = 40) =>
     await new Promise((resolve) => setTimeout(resolve, ms));
   });
 
-async function render(editable = true, blocks = 60) {
-  const kernel: IEditor = Editor.createEditor();
+async function render(editable = true, blocks = 60, plugins: IPlugin[] = []) {
+  const kernel: IEditor = Editor.createEditor().registerPlugins(plugins);
   const root = createRoot(layout.viewport.appendChild(document.createElement('div')));
   roots.push(root);
   await act(async () =>
@@ -60,7 +63,7 @@ async function render(editable = true, blocks = 60) {
     island.getRootElement()!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
   });
   const canvas = document.querySelector<HTMLElement>('[data-virtual-editor]')!;
-  return { canvas, island, locator, master };
+  return { canvas, island, kernel, locator, master };
 }
 
 const texts = (master: LexicalEditor) =>
@@ -69,6 +72,11 @@ const texts = (master: LexicalEditor) =>
       .getChildren()
       .map((node) => node.getTextContent()),
   );
+/** Cmd+A twice: the island's block first, then (its select-all being full) the whole document. */
+const pressSelectAll = (island: LexicalEditor) => {
+  island.dispatchCommand(SELECT_ALL_COMMAND, key('a', { metaKey: true }));
+  island.dispatchCommand(SELECT_ALL_COMMAND, key('a', { metaKey: true }));
+};
 const key = (name: string, init: KeyboardEventInit = {}) =>
   new KeyboardEvent('keydown', { cancelable: true, key: name, ...init });
 
@@ -109,23 +117,69 @@ afterEach(() => {
 });
 
 describe('select all on the virtualized surface', () => {
-  it('selects the whole document in the document editor, mounted or not', async () => {
+  it('selects the block first, then the whole document, mounted or not', async () => {
     const { canvas, island, master } = await render();
-    const event = key('a', { metaKey: true });
+    const first = key('a', { metaKey: true });
     await act(() => {
-      island.dispatchCommand(SELECT_ALL_COMMAND, event);
+      island.dispatchCommand(SELECT_ALL_COMMAND, first);
     });
-    expect(event.defaultPrevented).toBe(true);
+    expect(island.read(() => $getSelection()?.getTextContent())).toBe('Text 1');
+    expect(canvas.hasAttribute('data-document-selected')).toBe(false);
+    const second = key('a', { metaKey: true });
+    await act(() => {
+      island.dispatchCommand(SELECT_ALL_COMMAND, second);
+    });
+    expect(second.defaultPrevented).toBe(true);
     const selected = master.read(() => $getSelection()?.getTextContent() ?? '');
     expect(selected.startsWith('Text 0')).toBe(true);
     expect(selected.endsWith('Text 59')).toBe(true);
     expect(canvas.hasAttribute('data-document-selected')).toBe(true);
   });
 
+  it('keeps progressive select-all inside a table: cell, then table, then document', async () => {
+    const { canvas, island, kernel, master } = await render(true, 60, [TablePlugin]);
+    const locator = getBlockLocator(master)!;
+    await act(() => {
+      master.update(
+        () => {
+          const table = $createTableNodeWithDimensions(2, 2, false);
+          $getRoot().getChildAtIndex(2)!.replace(table);
+        },
+        { discrete: true },
+      );
+    });
+    await settle();
+    void kernel;
+    const tableId = (master.getEditorState().toJSON().root.children[2] as any).$.properties.nodeId;
+    const tableIsland = locator.editorOf(tableId)!;
+    tableIsland.getRootElement()!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    await act(() => {
+      tableIsland.update(
+        () => {
+          const table = $getRoot().getFirstChild() as ElementNode;
+          (table.getFirstDescendant()!.getParent() as ElementNode).selectStart();
+        },
+        { discrete: true },
+      );
+    });
+    await act(() => {
+      tableIsland.dispatchCommand(SELECT_ALL_COMMAND, key('a', { metaKey: true }));
+    });
+    expect(tableIsland.read(() => $isTableSelection($getSelection()))).toBe(true);
+    expect(canvas.hasAttribute('data-document-selected')).toBe(false);
+    // Backspace now clears the cell, not the page.
+    await act(() => {
+      tableIsland.dispatchCommand(KEY_BACKSPACE_COMMAND, key('Backspace'));
+    });
+    await settle();
+    expect(texts(master)).toHaveLength(60);
+    void island;
+  });
+
   it('copies the whole document, mounted or not', async () => {
     const { island, master } = await render();
     await act(() => {
-      island.dispatchCommand(SELECT_ALL_COMMAND, key('a', { metaKey: true }));
+      pressSelectAll(island);
     });
     const { data, event } = clipboardEvent('copy');
     await act(() => {
@@ -140,7 +194,7 @@ describe('select all on the virtualized surface', () => {
   it('copies a long document without walking the selection per node', async () => {
     const { island } = await render(true, 3000);
     await act(() => {
-      island.dispatchCommand(SELECT_ALL_COMMAND, key('a', { metaKey: true }));
+      pressSelectAll(island);
     });
     const { data, event } = clipboardEvent('copy');
     const started = performance.now();
@@ -155,7 +209,7 @@ describe('select all on the virtualized surface', () => {
   it('deletes the whole document with Backspace, and undo brings it back', async () => {
     const { island, master } = await render();
     await act(() => {
-      island.dispatchCommand(SELECT_ALL_COMMAND, key('a', { metaKey: true }));
+      pressSelectAll(island);
     });
     await act(() => {
       island.dispatchCommand(KEY_BACKSPACE_COMMAND, key('Backspace'));
@@ -172,7 +226,7 @@ describe('select all on the virtualized surface', () => {
   it('replaces the whole document with typed text', async () => {
     const { island, locator, master } = await render();
     await act(() => {
-      island.dispatchCommand(SELECT_ALL_COMMAND, key('a', { metaKey: true }));
+      pressSelectAll(island);
     });
     await act(() => {
       island.dispatchCommand(CONTROLLED_TEXT_INSERTION_COMMAND, 'x');
@@ -186,7 +240,7 @@ describe('select all on the virtualized surface', () => {
   it('pastes over the whole document', async () => {
     const { island, master } = await render();
     await act(() => {
-      island.dispatchCommand(SELECT_ALL_COMMAND, key('a', { metaKey: true }));
+      pressSelectAll(island);
     });
     const { data, event } = clipboardEvent('paste');
     data.set('text/plain', 'pasted');
@@ -200,7 +254,7 @@ describe('select all on the virtualized surface', () => {
   it('ends with a caret move, leaving the document unchanged', async () => {
     const { canvas, island, master } = await render();
     await act(() => {
-      island.dispatchCommand(SELECT_ALL_COMMAND, key('a', { metaKey: true }));
+      pressSelectAll(island);
     });
     await act(() => {
       island.dispatchCommand(KEY_ARROW_LEFT_COMMAND, key('ArrowLeft'));

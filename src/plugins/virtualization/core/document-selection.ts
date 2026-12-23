@@ -8,6 +8,7 @@ import {
   $getSelection,
   $isRangeSelection,
   COMMAND_PRIORITY_CRITICAL,
+  COMMAND_PRIORITY_NORMAL,
   CONTROLLED_TEXT_INSERTION_COMMAND,
   COPY_COMMAND,
   CUT_COMMAND,
@@ -26,6 +27,14 @@ import {
 
 import type { EditorRecycler } from './recycler';
 import { VIRTUAL_SELECTION_TAG } from './tags';
+
+/** The island's selection covers all of its content (or it has none to select). */
+function $islandFullySelected() {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection)) return false;
+  const all = $getRoot().getTextContent();
+  return all === '' || (!selection.isCollapsed() && selection.getTextContent() === all);
+}
 
 /** Attribute on the canvas while the whole document is selected (styles paint every block). */
 export const DOCUMENT_SELECTED_ATTRIBUTE = 'data-document-selected';
@@ -129,11 +138,19 @@ export class DocumentSelection {
       return false;
     };
     const cleanups = [
-      on(SELECT_ALL_COMMAND, (event) => {
-        prevent(event);
-        this.selectAll();
-        return true;
-      }),
+      // Below the editor's own select-all (progressive: a table cell, then the table; a
+      // collapsible's content), and only once the island's content is already all selected: the
+      // first Cmd+A selects the block, as on a short page, the next one the document.
+      editor.registerCommand(
+        SELECT_ALL_COMMAND,
+        (event) => {
+          if (!$islandFullySelected()) return false;
+          prevent(event);
+          this.selectAll();
+          return true;
+        },
+        COMMAND_PRIORITY_NORMAL,
+      ),
       on(COPY_COMMAND, (event) => this.active && this.copy(event)),
       on(CUT_COMMAND, (event) => {
         if (!this.active || !editable() || !this.copy(event)) return false;

@@ -168,7 +168,9 @@ export class IslandEditing {
     // After the write-back: Enter adds a row (and its id) to this island, which splits off before
     // the next keystroke rather than during it.
     if (island.ids.length > 1) this.merge.queueSplit(slot);
-    if (this.editable && !tags.has(VIRTUAL_SELECTION_TAG)) this.mirrorSelection(slot, island);
+    // While the whole document is selected, the document editor's selection is that, not the island's.
+    if (this.editable && !tags.has(VIRTUAL_SELECTION_TAG) && !this.all.active)
+      this.mirrorSelection(slot, island);
   }
 
   private writeBack(slot: Slot, island: Island, children: SerializedBlock[], merge: boolean) {
