@@ -18,7 +18,7 @@ import {
 
 import { DataSource } from '@/editor-kernel';
 import type { IWriteOptions } from '@/editor-kernel/data-source';
-import { setEditorStateAsStored } from '@/editor-kernel/utils';
+import { $applyStoredStateNormalizers, setEditorStateAsStored } from '@/editor-kernel/utils';
 import { $normalizeNodeIds, migrateSerializedNodeIds } from '@/plugins/common/node/node-id';
 
 import { cursorNodeSerialized } from '../node/cursor';
@@ -90,6 +90,7 @@ export default class JSONDataSource extends DataSource {
     };
     process(dataObj.root);
     const editorState = editor.parseEditorState({ root: dataObj.root }, () => {
+      $applyStoredStateNormalizers(editor);
       $normalizeNodeIds($getRoot());
     });
     setEditorStateAsStored(editor, editorState);

@@ -417,6 +417,13 @@ export class Kernel extends EventEmitter implements IEditorKernel {
       this.logger.error('❌ Editor not initialized');
       throw new Error(`Editor is not initialized.`);
     }
+    // A node transform registered by a plugin can leave a pending update behind (for example
+    // the empty root an editor starts with). Commit it before the document is replaced, unless
+    // setDocument is called from inside that update, so the stored document is reconciled
+    // against the committed state rather than a stale writable copy.
+    if (!this.editor._updating) {
+      this.editor.read('force-commit', () => {});
+    }
     // Clear history if not keeping history
     if (!options?.keepHistory) {
       this.historyState.redoStack = [];

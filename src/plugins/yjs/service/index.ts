@@ -2,7 +2,7 @@ import { type Binding, type Provider, type UserState } from '@lexical/yjs';
 import { $getRoot, SKIP_COLLAB_TAG } from 'lexical';
 import type { Doc } from 'yjs';
 
-import { setEditorStateAsStored } from '@/editor-kernel/utils';
+import { $applyStoredStateNormalizers, setEditorStateAsStored } from '@/editor-kernel/utils';
 import {
   $normalizeNodeIds,
   editorStateHasCompleteNodeIds,
@@ -147,6 +147,7 @@ export class YjsService {
       snapshot.root,
     );
     const nextEditorState = binding.editor.parseEditorState(JSON.stringify(snapshot), () => {
+      $applyStoredStateNormalizers(binding.editor);
       $normalizeNodeIds($getRoot(), { stableDuplicateRepair: true });
     });
     const isSameState =

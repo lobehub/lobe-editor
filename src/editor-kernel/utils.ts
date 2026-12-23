@@ -34,16 +34,49 @@ export function createEmptyEditorState() {
  *
  * Since Lexical 0.46 (facebook/lexical#8716), `setEditorState` marks every node of a state from
  * `parseEditorState` dirty, so every node transform runs on load: `ListNode` merges two adjacent
- * lists of the same type, for example. The loaded document would then differ from the saved one
- * (and a collaborative one would write that difference back). `clone()` keeps the nodes and the
- * selection but not the "freshly parsed" flag, which restores the load behavior of Lexical 0.42.
+ * lists of the same type, table cells wrap their inline children in a paragraph, and legacy
+ * table-cell diffs are removed before they can be migrated. The loaded document would then
+ * differ from the saved one (and a collaborative one would write that difference back).
+ *
+ * The "freshly parsed" flag (`_parsed`) is what triggers it. Lexical 0.46 dropped it on
+ * `clone()`; since 0.54 `clone()` keeps it, so it is cleared on the clone explicitly. The clone
+ * keeps the nodes and the selection, which restores the load behavior of Lexical 0.42.
  */
 export function setEditorStateAsStored(
   editor: LexicalEditor,
   editorState: EditorState,
   options?: EditorSetOptions,
 ): void {
-  editor.setEditorState(editorState.clone(), options);
+  const storedState = editorState.clone();
+  storedState._parsed = false;
+  editor.setEditorState(storedState, options);
+}
+
+const storedStateNormalizers = new WeakMap<LexicalEditor, Set<() => void>>();
+
+/**
+ * Registers a migration that rewrites a legacy node structure of a stored document while it is
+ * parsed, before the editor reconciles it. Data sources call {@link $applyStoredStateNormalizers}
+ * from the `parseEditorState` update function. Returns the unregister function.
+ */
+export function registerStoredStateNormalizer(
+  editor: LexicalEditor,
+  normalizer: () => void,
+): () => void {
+  let normalizers = storedStateNormalizers.get(editor);
+  if (!normalizers) {
+    normalizers = new Set();
+    storedStateNormalizers.set(editor, normalizers);
+  }
+  normalizers.add(normalizer);
+  return () => {
+    normalizers.delete(normalizer);
+  };
+}
+
+/** Runs the stored-document migrations registered for this editor. Call inside a parse. */
+export function $applyStoredStateNormalizers(editor: LexicalEditor): void {
+  storedStateNormalizers.get(editor)?.forEach((normalizer) => normalizer());
 }
 
 export function assert(cond?: boolean, message?: string): asserts cond {

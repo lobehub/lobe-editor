@@ -291,6 +291,23 @@ export const ListPlugin: IEditorPluginConstructor<ListPluginOptions> = class
             value: index + 1,
             version: 1,
           });
+        } else if (v.type === 'code' && Array.isArray((v as { children?: unknown }).children)) {
+          // A fenced code block indented under a list item. A list item cannot hold a block, and
+          // Lexical 0.54 lifts the block's children into the item, which would leave
+          // code-highlight tokens outside a code block. Keep the code as one text node, as
+          // earlier versions did.
+          const code = ((v as { children: Array<{ text?: string; type: string }> }).children ?? [])
+            .map((child) => (child.type === 'linebreak' ? '\n' : (child.text ?? '')))
+            .join('');
+          return INodeHelper.createElementNode('listitem', {
+            children: [INodeHelper.createTextNode(code)],
+            direction: 'ltr',
+            format: '',
+            indent: 0,
+            type: 'listitem',
+            value: index + 1,
+            version: 1,
+          });
         } else if (v.type === 'list') {
           return INodeHelper.createElementNode('listitem', {
             children: [v],
