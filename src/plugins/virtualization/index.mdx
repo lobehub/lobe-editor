@@ -1,0 +1,68 @@
+---
+title: Virtualization
+description: Read-only virtualized surface for long documents. Only the top-level blocks near the viewport are mounted, each in a recycled island editor, with a block locator and state-indexed find that work on unmounted blocks.
+category: Plugins
+status: experimental
+---
+
+import DemoIndex from './demos/index.tsx?demo';
+
+## Introduction
+
+A long document (thousands of blocks) is slow to open when every block is rendered. The virtualized surface keeps the whole document in the editor in context without DOM, and mounts only the top-level blocks near the viewport. Each mounted block renders in an **island**: a read-only kernel built with the same plugins and configs as the document editor, recycled by block type as you scroll. Blocks that are not mounted are placed by an estimated height until they are measured.
+
+Blocks are addressed by their `$.properties.nodeId`. Islands load blocks exactly as stored: they never mint, repair or rewrite node ids; id normalization stays with the document editor, which sees every block.
+
+This release is **read-only**. Editing, collaboration and comments on a virtualized surface are not supported yet.
+
+## Basic Usage
+
+A 2000-block document. The counter shows how many blocks are in the page while you scroll.
+
+<Demo isolated layout="bare" of={DemoIndex} />
+
+```tsx
+import { ReactEditor, ReactVirtualizedPlainText, shouldVirtualize } from '@lobehub/editor';
+
+// Decide once, before the first render: switching surfaces later remounts every block.
+const virtual = shouldVirtualize(editorData);
+
+<ReactEditor editor={editor}>
+  {/* plugins as usual */}
+  {virtual ? (
+    <ReactVirtualizedPlainText content={editorData} scrollContainer={scrollRef} />
+  ) : (
+    <ReactPlainText editable={false}>
+      <ReactEditorContent content={editorData} type="json" />
+    </ReactPlainText>
+  )}
+</ReactEditor>;
+```
+
+## Block locator
+
+`getBlockLocator(lexicalEditor)` (or the `useBlockLocator` hook) returns the locator of the surface rendering the document. It finds a block's element when mounted, its offset (measured or estimated) and reveals a block, mounting it first. Add `ReactBlockLocatorPlugin` to a standard `ReactPlainText` editor to get the same API there. The TOC service jumps to an unmounted heading through the locator.
+
+## Find
+
+`createDocumentFind(lexicalEditor)` / `useDocumentFind(lexicalEditor, active)` search the document state, so blocks that are not mounted are counted too. Matches in mounted blocks are painted with CSS Custom Highlights `lobe-editor-find` and `lobe-editor-find-current`; moving to a match reveals its block.
+
+## APIs
+
+### ReactVirtualizedPlainText
+
+| Property | Description | Type | Default |
+| --- | --- | --- | --- |
+| content | Document loaded on mount when the editor has none yet | `unknown` | - |
+| type | Data source type of `content` | `string` | `'json'` |
+| documentOptions | Options for loading `content` | `IDocumentOptions` | `{ keepId: true }` |
+| scrollContainer | The scrolling viewport; defaults to the nearest scrollable ancestor | `HTMLElement \| RefObject<HTMLElement> \| () => HTMLElement` | - |
+| overscan | Extra rendered pixels above and below the viewport | `number` | 1.5 × viewport |
+| preserveCapacity | Islands kept mounted after they scroll out of view | `number` | `32` |
+| estimateBlockHeight | First guess at a block's height before it is measured | `(block: SerializedBlock, width: number) => number` | built-in estimate |
+| className, style | Applied to the surface wrapper | - | - |
+| theme, variant | Same as `ReactPlainText` | - | - |
+
+### shouldVirtualize
+
+`shouldVirtualize(state, { minBlocks?, minNodes? })` is true from `VIRTUAL_MIN_BLOCKS` (150) top-level blocks or `VIRTUAL_MIN_NODES` (5000) nodes.
