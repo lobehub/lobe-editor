@@ -9,6 +9,9 @@ export default defineDocsConfig({
   alias: {
     '@': 'src',
     '@lobehub/editor': 'src',
+    // The Loro demo: Vite's dep optimizer breaks loro-crdt's ESM wasm import, so the docs
+    // load the build that inlines the wasm.
+    'loro-crdt': 'node_modules/loro-crdt/base64/index.js',
   },
   atomDirs: [
     { dir: 'src/react', subType: 'react', type: 'component' },
