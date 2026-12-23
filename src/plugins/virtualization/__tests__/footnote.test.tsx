@@ -113,6 +113,10 @@ async function render(count = 10, at = 3, editable = true) {
 beforeEach(() => {
   installResizeObservers();
   layout = installLayout({ blockHeight: 100, viewportHeight: 600 });
+  // Lexical measures the caret after a DOM selection update; jsdom ranges have no layout.
+  if (!HTMLElement.prototype.scrollIntoView) HTMLElement.prototype.scrollIntoView = () => {};
+  Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+  Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
 });
 afterEach(() => {
   act(() => roots.forEach((root) => root.unmount()));
