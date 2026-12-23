@@ -56,7 +56,40 @@ export class DocumentSelection {
     host.canvas.addEventListener('pointerdown', this.clear);
     host.canvas.addEventListener('beforeinput', this.onBeforeInput, true);
     host.canvas.addEventListener('compositionstart', this.clear, true);
+    // A read-only page: islands take no focus and get no keys; the document handles them.
+    document.addEventListener('keydown', this.onReadOnlyKey, true);
+    document.addEventListener('copy', this.onReadOnlyCopy, true);
+    document.addEventListener('pointerdown', this.onDocumentPointerDown, true);
   }
+
+  private get readOnly() {
+    return this.host.options.editable !== true;
+  }
+
+  /** The reader's DOM selection or focus is in this page. */
+  private ownsDomSelection() {
+    const anchor = document.getSelection()?.anchorNode;
+    const { canvas } = this.host;
+    return (!!anchor && canvas.contains(anchor)) || canvas.contains(document.activeElement);
+  }
+
+  /** Cmd+A on a read-only page selects the whole document, not the mounted blocks. */
+  private onReadOnlyKey = (event: KeyboardEvent) => {
+    if (!this.readOnly || event.key.toLowerCase() !== 'a' || event.shiftKey || event.altKey) return;
+    if (!(event.metaKey || event.ctrlKey) || !this.ownsDomSelection()) return;
+    event.preventDefault();
+    document.getSelection()?.removeAllRanges();
+    this.selectAll();
+  };
+
+  private onReadOnlyCopy = (event: ClipboardEvent) => {
+    if (!this.readOnly || !this.active) return;
+    this.copy(event);
+  };
+
+  private onDocumentPointerDown = (event: PointerEvent) => {
+    if (this.readOnly && !this.host.canvas.contains(event.target as Node)) this.clear();
+  };
 
   /**
    * Text typed while the whole document is selected replaces it. The island keeps a collapsed
@@ -243,5 +276,8 @@ export class DocumentSelection {
     this.host.canvas.removeEventListener('pointerdown', this.clear);
     this.host.canvas.removeEventListener('beforeinput', this.onBeforeInput, true);
     this.host.canvas.removeEventListener('compositionstart', this.clear, true);
+    document.removeEventListener('keydown', this.onReadOnlyKey, true);
+    document.removeEventListener('copy', this.onReadOnlyCopy, true);
+    document.removeEventListener('pointerdown', this.onDocumentPointerDown, true);
   }
 }

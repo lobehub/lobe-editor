@@ -308,6 +308,43 @@ describe('select all on the virtualized surface', () => {
     expect(texts(master).length).toBeGreaterThan(50);
   });
 
+  it('selects and copies the whole document on a read-only page', async () => {
+    const { canvas, island } = await render(false);
+    // The reader selected some text in the page, then presses Cmd+A.
+    const text = island.getRootElement()!.querySelector('[data-lexical-text]')!.firstChild!;
+    const range = document.createRange();
+    range.setStart(text, 0);
+    range.setEnd(text, 2);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    const keydown = key('a', { bubbles: true, metaKey: true });
+    await act(() => {
+      document.body.dispatchEvent(keydown);
+    });
+    expect(keydown.defaultPrevented).toBe(true);
+    expect(canvas.hasAttribute('data-document-selected')).toBe(true);
+    const { data, event } = clipboardEvent('copy');
+    await act(() => {
+      document.dispatchEvent(event);
+    });
+    expect(event.defaultPrevented).toBe(true);
+    expect(data.get('text/plain')).toContain('Text 0');
+    expect(data.get('text/plain')).toContain('Text 59');
+    expect(data.get('text/html')).toContain('Text 59');
+    window.getSelection()!.removeAllRanges();
+  });
+
+  it('leaves Cmd+A to the browser when the selection is outside a read-only page', async () => {
+    const { canvas } = await render(false);
+    window.getSelection()!.removeAllRanges();
+    const keydown = key('a', { bubbles: true, metaKey: true });
+    await act(() => {
+      document.body.dispatchEvent(keydown);
+    });
+    expect(keydown.defaultPrevented).toBe(false);
+    expect(canvas.hasAttribute('data-document-selected')).toBe(false);
+  });
+
   it('ends with a caret move, leaving the document unchanged', async () => {
     const { canvas, island, master } = await render();
     await act(() => {
