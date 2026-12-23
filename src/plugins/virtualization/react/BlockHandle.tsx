@@ -1,8 +1,17 @@
 import { DropdownMenu, type DropdownMenuProps } from '@lobehub/ui';
-import { memo, type PointerEvent as ReactPointerEvent, useMemo, useState } from 'react';
+import { PlusIcon } from 'lucide-react';
+import {
+  memo,
+  type PointerEvent as ReactPointerEvent,
+  useEffect,
+  useMemo,
+  useReducer,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 
-import type { IBlockMenuRenderContext } from '@/plugins/block/service';
+import { type IBlockMenuRenderContext, IBlockMenuService } from '@/plugins/block/service';
+import type { IEditorKernel } from '@/types';
 
 import { blockMenuContext, blockMenuServiceOf } from '../core/block-menu';
 import type { Slot } from '../core/layout';
@@ -29,6 +38,20 @@ export const BlockHandle = memo<{ controller: EditorRecycler; slot: Slot }>(
   ({ controller, slot }) => {
     const [drop, setDrop] = useState<number | null>(null);
     const [menu, setMenu] = useState<IBlockMenuRenderContext | null>(null);
+    // Action buttons ("+" to add a block below) are registered on the document editor's service.
+    const service = blockMenuServiceOf(controller);
+    const [, refresh] = useReducer((version: number) => version + 1, 0);
+    useEffect(() => service?.subscribe(refresh), [service]);
+    // The row's block (and so which buttons apply) is known once its island is bound: look again
+    // when the pointer comes to the row, where the buttons show.
+    const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+    useEffect(() => {
+      const row = anchor?.parentElement;
+      row?.addEventListener('pointerenter', refresh);
+      return () => row?.removeEventListener('pointerenter', refresh);
+    }, [anchor]);
+    const context = service ? blockMenuContext(controller, slot) : null;
+    const buttons = context ? service!.getActionButtons(context) : [];
     const items = useMemo<DropdownMenuProps['items']>(() => {
       if (!menu) return [];
       return (blockMenuServiceOf(controller)?.getMenus(menu) ?? []).map((item) => ({
@@ -84,12 +107,47 @@ export const BlockHandle = memo<{ controller: EditorRecycler; slot: Slot }>(
         contentEditable={false}
         data-virtual-block-handle=""
         onPointerDown={onPointerDown}
+        ref={setAnchor}
         role="button"
         tabIndex={-1}
       />
     );
+    const actions = buttons.length > 0 && (
+      <div className={styles.actions} contentEditable={false}>
+        {buttons.map((item) => {
+          const title = typeof item.title === 'function' ? item.title(context!) : item.title;
+          return (
+            <button
+              aria-label={title}
+              className={styles.action}
+              data-virtual-block-action={item.key}
+              key={item.key}
+              // Keep the caret in the island: the button acts on it.
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                const current = blockMenuContext(controller, slot);
+                if (!current) return;
+                // The island's own plugin instance, when it registered the same button, owns the
+                // state behind it (the slash menu it opens follows the island's keys).
+                const own = (current.editor as IEditorKernel)
+                  .requireService(IBlockMenuService)
+                  ?.getActionButtons(current)
+                  .find((button) => button.key === item.key);
+                (own ?? item).onClick(current);
+              }}
+              tabIndex={-1}
+              title={title}
+              type="button"
+            >
+              {item.icon === 'plus' ? <PlusIcon size={14} /> : title}
+            </button>
+          );
+        })}
+      </div>
+    );
     return (
       <>
+        {actions}
         {menu ? (
           <DropdownMenu
             items={items}

@@ -76,6 +76,44 @@ export const styles = createStaticStyles(({ css, cssVar }) => ({
       background-color: ${cssVar.colorFillTertiary};
     }
   `,
+  actions: css`
+    position: absolute;
+    z-index: 1;
+    inset-block-start: 3px;
+    inset-inline-start: -46px;
+
+    display: flex;
+
+    opacity: 0;
+
+    transition: opacity 0.15s;
+
+    [data-virtual-editor-slot]:hover > & {
+      opacity: 1;
+    }
+  `,
+  action: css`
+    cursor: pointer;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+
+    color: ${cssVar.colorTextQuaternary};
+
+    background: none;
+
+    &:hover {
+      color: ${cssVar.colorTextSecondary};
+      background-color: ${cssVar.colorFillTertiary};
+    }
+  `,
   dropLine: css`
     pointer-events: none;
 

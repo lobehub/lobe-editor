@@ -17,7 +17,10 @@ export function blockMenuContext(host: EditorRecycler, slot: Slot): IBlockMenuRe
   const id = host.rows[slot.index]?.id;
   const position = id === undefined ? -1 : (island?.ids.indexOf(id) ?? -1);
   if (!island || !editor || position < 0) return null;
-  const blockId = editor.read(() => $getRoot().getChildAtIndex(position)?.getKey() ?? null);
+  // The committed state, without flushing pending updates: this runs while rendering.
+  const blockId = editor
+    .getEditorState()
+    .read(() => $getRoot().getChildAtIndex(position)?.getKey() ?? null);
   const blockElement = blockId ? editor.getElementByKey(blockId) : null;
   if (!blockId || !blockElement) return null;
   return { blockElement, blockId, editor: island.kernel as IEditor };

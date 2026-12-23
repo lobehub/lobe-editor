@@ -128,8 +128,9 @@ export default () => {
         }}
       >
         <ReactEditor editor={editor}>
-          <HeavyPlugins />
+          {/* Before the slash menu, which adds its "+" button to BlockPlugin's block menu service. */}
           <PageChrome editor={editor} virtualized={!standard} />
+          <HeavyPlugins />
           {standard ? (
             <>
               <ReactPlainText>

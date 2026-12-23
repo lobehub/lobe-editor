@@ -179,3 +179,27 @@ describe('block menu over islands', () => {
     expect(focused.textContent).toBe('Text 2');
   });
 });
+
+describe('block action buttons over islands', () => {
+  it("renders the document editor's action buttons on a row and runs them on its block", async () => {
+    const kernel = Editor.createEditor().registerPlugins([BlockPlugin]);
+    const onClick = vi.fn();
+    const { locator } = await render(kernel);
+    await act(() => {
+      (kernel as IEditorKernel)
+        .requireService(IBlockMenuService)!
+        .registerActionButton({ icon: 'plus', key: 'add', onClick, title: 'Add block below' });
+    });
+    await settle();
+    const button = [
+      ...document.querySelectorAll<HTMLElement>('[data-virtual-block-action="add"]'),
+    ].find((item) => item.closest('[data-virtual-editor-slot]')!.contains(locator.element('b1')))!;
+    expect(button.getAttribute('aria-label')).toBe('Add block below');
+    await act(() => {
+      button.click();
+    });
+    const context = onClick.mock.calls[0][0];
+    expect(context.editor.getLexicalEditor()).toBe(locator.editorOf('b1'));
+    expect(context.blockElement).toBe(locator.element('b1'));
+  });
+});
