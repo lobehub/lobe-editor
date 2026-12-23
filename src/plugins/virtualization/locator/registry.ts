@@ -1,0 +1,57 @@
+import type { LexicalEditor } from 'lexical';
+
+/**
+ * Addresses a document's top-level blocks by id (`$.properties.nodeId`, else the node key),
+ * whichever surface renders the document: the editor's own root, or virtualized islands that only
+ * mount the blocks near the viewport.
+ */
+export interface BlockLocator {
+  /** The editor whose DOM holds the block (an island under virtualization, else the document editor); null when not mounted. */
+  editorOf: (blockId: string) => LexicalEditor | null;
+  /** The mounted top-level block element, or null when not mounted or unknown. */
+  element: (blockId: string) => HTMLElement | null;
+  /** Top of the block in px from the top of the content element: measured when laid out, estimated otherwise; null for an unknown id. */
+  offset: (blockId: string) => number | null;
+  /** Scroll so the block is visible ('start' default, or 'center'); resolves with its element once mounted and measured, null for an unknown id. */
+  reveal: (
+    blockId: string,
+    options?: { behavior?: ScrollBehavior; block?: 'start' | 'center' },
+  ) => Promise<HTMLElement | null>;
+  /** Called after the mounted set, block heights or block order change. Returns unsubscribe. */
+  subscribe: (listener: () => void) => () => void;
+  /** True when a virtualized surface renders the document. */
+  readonly virtual: boolean;
+}
+
+const locators = new WeakMap<LexicalEditor, BlockLocator>();
+const watchers = new WeakMap<LexicalEditor, Set<() => void>>();
+
+/** Install the locator of the surface rendering `editor`; the returned function removes it. */
+export function registerBlockLocator(editor: LexicalEditor, locator: BlockLocator) {
+  const changed = () => watchers.get(editor)?.forEach((listener) => listener());
+  locators.set(editor, locator);
+  changed();
+  return () => {
+    if (locators.get(editor) !== locator) return;
+    locators.delete(editor);
+    changed();
+  };
+}
+
+/** The locator of the surface rendering the document editor `editor`, or null. */
+export function getBlockLocator(editor: LexicalEditor | null | undefined): BlockLocator | null {
+  return (editor && locators.get(editor)) || null;
+}
+
+/** Calls `listener` whenever the locator installed for `editor` is set or removed. Returns unsubscribe. */
+export function watchBlockLocator(editor: LexicalEditor, listener: () => void) {
+  let set = watchers.get(editor);
+  if (!set) {
+    set = new Set();
+    watchers.set(editor, set);
+  }
+  set.add(listener);
+  return () => {
+    set.delete(listener);
+  };
+}

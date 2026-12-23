@@ -1,0 +1,14 @@
+import type { RefObject } from 'react';
+
+import type { SerializedBlock } from './utils/serialize';
+
+export interface EditorVirtualizationOptions {
+  /** A first guess at a block's height (px) before it is measured; defaults to an estimate from its JSON. */
+  estimateBlockHeight?: (block: SerializedBlock, width: number) => number;
+  /** Extra rendered pixels before and after the viewport. Defaults to 1.5 viewport heights. */
+  overscan?: number;
+  /** Islands kept mounted after they scroll out of view. Zero rebinds every return. Defaults to 32. */
+  preserveCapacity?: number;
+  /** The scrolling viewport, not its content. Defaults to the nearest scrollable ancestor. */
+  scrollContainer?: HTMLElement | RefObject<HTMLElement | null> | (() => HTMLElement | null);
+}
