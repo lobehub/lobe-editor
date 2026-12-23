@@ -32,7 +32,7 @@ Editor is a powerful and extensible rich text editor component designed for mode
 
 With the default `variant`, the editor picks its document layout from its own width, so a host does not pass anything. At 720px and wider it uses the **article** layout (16px / 1.75 body, headings 30 / 24 / 20px); narrower editors, such as side panels and modals, use the **panel** layout (14px / 1.75 body, headings 24 / 20 / 17px). On a phone-width viewport (640px or less) the editor is the page, so it uses the article layout whatever its own width. Headings get more space above than below and the block after a heading starts flush. Quotes and alerts use a 2px bar without a tint, `---` is a short centred rule, and tables use 0.875em tabular numbers. `LexicalRenderer` uses the same layouts. `variant="chat"` keeps the compact chat layout.
 
-`theme.fontSize` and `theme.lineHeight` override both layouts; `theme.headerMultiple` only affects the chat variant.
+`theme.fontSize` and `theme.lineHeight` (or `style.fontSize` and `style.lineHeight` on the editor) override both layouts; `theme.headerMultiple` only affects the chat variant.
 
 <Demo editable={false} of={DemoDocumentTypography} isolated layout="bare" />
 
