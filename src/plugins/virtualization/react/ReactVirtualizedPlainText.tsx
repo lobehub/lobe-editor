@@ -26,6 +26,7 @@ import { EditorRecycler } from '../core/recycler';
 import { createRecyclerBlockLocator, type RecyclerBlockLocator } from '../locator/recycler-locator';
 import { registerBlockLocator } from '../locator/registry';
 import type { EditorVirtualizationOptions } from '../types';
+import { createHeadingAnchors } from './headingAnchors';
 import { islandPlugins, unsupportedPlugins } from './islandPlugins';
 import { IslandSlot } from './IslandSlot';
 import { ReactBlockLocatorPlugin } from './ReactBlockLocatorPlugin';
@@ -120,13 +121,14 @@ const VirtualSurface = memo<ReactVirtualizedPlainTextProps & { onFallback: () =>
     useLayoutEffect(() => {
       editor.registerPlugin(MarkdownPlugin, {});
       editor.registerPlugin(CommonPlugin, {
-        enableHeadingAnchor: false,
+        // Slugs are computed on the document editor and applied to island headings.
+        enableHeadingAnchor: variant !== 'chat',
         markdownOption,
         theme: { ...themeStyles, ...restTheme },
       });
       // restTheme is rebuilt every render; its classes only matter for the first initialization.
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [editor, markdownOption, themeStyles]);
+    }, [editor, markdownOption, themeStyles, variant]);
 
     const options = useMemo<EditorVirtualizationOptions>(
       () => ({
@@ -139,6 +141,7 @@ const VirtualSurface = memo<ReactVirtualizedPlainTextProps & { onFallback: () =>
       [estimateBlockHeight, overscan, preserveCapacity, scrollContainer, selectionPinLimit],
     );
     const canvasRef = useRef<HTMLDivElement>(null);
+    const anchors = useMemo(() => createHeadingAnchors(editor), [editor]);
     const [recycler, setRecycler] = useState<RecyclerState | null>(null);
 
     useEffect(() => {
@@ -162,7 +165,13 @@ const VirtualSurface = memo<ReactVirtualizedPlainTextProps & { onFallback: () =>
       if (!master) return;
       let controller: EditorRecycler;
       try {
-        controller = new EditorRecycler(master, canvas, options, islandFactory(editor));
+        controller = new EditorRecycler(
+          master,
+          canvas,
+          options,
+          islandFactory(editor),
+          anchors.anchorOf,
+        );
       } catch (reason) {
         setRecycler({ error: String(reason) });
         return () => setRecycler(null);
@@ -171,14 +180,23 @@ const VirtualSurface = memo<ReactVirtualizedPlainTextProps & { onFallback: () =>
       Object.assign(canvas, { virtualEditor: controller });
       const unregister = registerBlockLocator(master, locator);
       setRecycler({ controller, locator });
+      // A #slug link to a heading that is not mounted: reveal its block (the browser cannot).
+      const followHash = () => {
+        const slug = decodeURIComponent(window.location.hash.slice(1));
+        const blockId = slug ? anchors.blockOfSlug(slug) : null;
+        if (blockId) void locator.reveal(blockId);
+      };
+      followHash();
+      window.addEventListener('hashchange', followHash);
       return () => {
+        window.removeEventListener('hashchange', followHash);
         unregister();
         locator.dispose();
         controller.dispose();
         Reflect.deleteProperty(canvas, 'virtualEditor');
         setRecycler(null);
       };
-    }, [editor, onFallback, options]);
+    }, [anchors, editor, onFallback, options]);
 
     const controller = recycler && 'controller' in recycler ? recycler.controller : null;
     const locator = recycler && 'locator' in recycler ? recycler.locator : null;
