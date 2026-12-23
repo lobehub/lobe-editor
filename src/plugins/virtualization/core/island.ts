@@ -5,6 +5,7 @@ import {
   type LexicalEditor,
   type LexicalNode,
   type SerializedEditorState,
+  SKIP_DOM_SELECTION_TAG,
 } from 'lexical';
 
 import { setEditorStateAsStored } from '@/editor-kernel/utils';
@@ -64,6 +65,15 @@ export function islandOf(host: EditorRecycler, slot: Slot): Island {
     }
   }
   return island;
+}
+
+/** Update tags of a bind into `editor`: no DOM selection write unless the DOM selection is there. */
+export function bindTags(editor: LexicalEditor): string[] {
+  const root = editor.getRootElement();
+  const anchor = typeof document === 'undefined' ? null : document.getSelection()?.anchorNode;
+  return root && anchor && root.contains(anchor)
+    ? [VIRTUAL_BIND_TAG]
+    : [VIRTUAL_BIND_TAG, SKIP_DOM_SELECTION_TAG];
 }
 
 /** An unbound island holds one empty paragraph: Lexical rejects an empty root. */
@@ -127,10 +137,9 @@ export function bindIsland(host: EditorRecycler, slot: Slot) {
             $getRoot(),
             rows.map((row) => row.data),
           ),
-        {
-          discrete: true,
-          tag: VIRTUAL_BIND_TAG,
-        },
+        // Lexical would write the island's selection to the DOM, pulling the caret out of the
+        // island the user is typing in; only the island holding the DOM selection may set it.
+        { discrete: true, tag: bindTags(editor) },
       );
   } finally {
     island.loading = false;

@@ -286,6 +286,31 @@ describe('editing on the virtualized surface', () => {
     expect(offset).toBe(9);
   });
 
+  it('does not pull the DOM selection into an island that a document change syncs', async () => {
+    const { locator, master } = await render();
+    const first = locator.editorOf('b1')!;
+    const second = locator.editorOf('b3')!;
+    // b1 keeps a Lexical selection from before; the caret now is in b3.
+    await act(() => caret(first, 2));
+    await focusIsland(second);
+    await act(() => caret(second, 1));
+    const root = second.getRootElement()!;
+    expect(root.contains(document.getSelection()!.anchorNode)).toBe(true);
+    // A peer edits b1.
+    await act(() => {
+      master.update(
+        () => {
+          const block = $getRoot().getChildAtIndex(1)!;
+          if ($isElementNode(block)) (block.getFirstDescendant() as any).setTextContent('Peer 1');
+        },
+        { discrete: true, tag: 'collaboration' },
+      );
+    });
+    await settle();
+    expect(locator.element('b1')?.textContent).toBe('Peer 1');
+    expect(root.contains(document.getSelection()!.anchorNode)).toBe(true);
+  });
+
   it('mirrors the island selection into the document editor', async () => {
     const { locator, master } = await render();
     const island = locator.editorOf('b3')!;

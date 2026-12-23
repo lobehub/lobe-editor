@@ -28,6 +28,7 @@ import type { IEditorKernel } from '@/types';
 
 import type { SerializedBlock } from '../utils/serialize';
 import { VIRTUAL_ISLAND_TAG_PREFIX } from './document';
+import { bindTags } from './island';
 import type { Slot } from './layout';
 import { IslandMerge } from './merge';
 import { $fromBlockPoint, $toBlockPoint, type BlockPoint } from './points';
@@ -278,7 +279,9 @@ export class IslandEditing {
     island.data = data;
     if (data !== JSON.stringify(children)) {
       const editor = island.kernel.getLexicalEditor();
-      editor?.update(() => void $syncChildren($getRoot(), JSON.parse(data)), { tag: BIND_TAG });
+      editor?.update(() => void $syncChildren($getRoot(), JSON.parse(data)), {
+        tag: bindTags(editor),
+      });
     }
   }
 
