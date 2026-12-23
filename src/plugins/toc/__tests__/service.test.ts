@@ -66,6 +66,7 @@ describe('TocService', () => {
 
     const reveal = vi.fn(async () => null);
     const unregister = registerBlockLocator(lexical, {
+      clientTop: () => null,
       editorOf: () => null,
       element: () => null,
       offset: () => null,

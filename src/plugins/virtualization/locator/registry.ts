@@ -10,6 +10,8 @@ export interface BlockLocator {
   editorOf: (blockId: string) => LexicalEditor | null;
   /** The mounted top-level block element, or null when not mounted or unknown. */
   element: (blockId: string) => HTMLElement | null;
+  /** Top of the block in client (viewport) coordinates, like `getBoundingClientRect().top`: measured when mounted, estimated otherwise; null for an unknown id. */
+  clientTop: (blockId: string) => number | null;
   /** Top of the block in px from the top of the content element: measured when laid out, estimated otherwise; null for an unknown id. */
   offset: (blockId: string) => number | null;
   /** Scroll so the block is visible ('start' default, or 'center'); resolves with its element once mounted and measured, null for an unknown id. */

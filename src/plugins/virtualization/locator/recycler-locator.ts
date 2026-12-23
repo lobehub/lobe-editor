@@ -19,18 +19,23 @@ export function createRecyclerBlockLocator(
   let notified = -1;
   let disposed = false;
   const element = (blockId: string) => controller.mountedBlock(blockId)?.element ?? null;
+  const offset = (blockId: string) => {
+    const index = controller.indexOf(blockId);
+    if (index === undefined) return null;
+    const top = content.getBoundingClientRect().top;
+    const mounted = element(blockId);
+    if (mounted) return mounted.getBoundingClientRect().top - top;
+    return controller.canvas.getBoundingClientRect().top - top + controller.blockOffset(index);
+  };
   return {
     virtual: true,
     element,
     editorOf: (blockId) => controller.mountedBlock(blockId)?.editor ?? null,
-    offset(blockId) {
-      const index = controller.indexOf(blockId);
-      if (index === undefined) return null;
-      const top = content.getBoundingClientRect().top;
-      const mounted = element(blockId);
-      if (mounted) return mounted.getBoundingClientRect().top - top;
-      return controller.canvas.getBoundingClientRect().top - top + controller.blockOffset(index);
+    clientTop(blockId) {
+      const at = offset(blockId);
+      return at === null ? null : content.getBoundingClientRect().top + at;
     },
+    offset,
     async reveal(blockId, options) {
       const start = controller.indexOf(blockId);
       if (start === undefined) return null;
