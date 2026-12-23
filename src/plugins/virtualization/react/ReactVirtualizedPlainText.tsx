@@ -95,6 +95,7 @@ const VirtualSurface = memo<ReactVirtualizedPlainTextProps & { onFallback: () =>
     overscan,
     preserveCapacity,
     scrollContainer,
+    selectionPinLimit,
     style,
     theme = {},
     type = 'json',
@@ -133,8 +134,14 @@ const VirtualSurface = memo<ReactVirtualizedPlainTextProps & { onFallback: () =>
     }, [editor, markdownOption, themeStyles]);
 
     const options = useMemo<EditorVirtualizationOptions>(
-      () => ({ estimateBlockHeight, overscan, preserveCapacity, scrollContainer }),
-      [estimateBlockHeight, overscan, preserveCapacity, scrollContainer],
+      () => ({
+        estimateBlockHeight,
+        overscan,
+        preserveCapacity,
+        scrollContainer,
+        selectionPinLimit,
+      }),
+      [estimateBlockHeight, overscan, preserveCapacity, scrollContainer, selectionPinLimit],
     );
     const canvasRef = useRef<HTMLDivElement>(null);
     const [recycler, setRecycler] = useState<RecyclerState | null>(null);

@@ -9,6 +9,11 @@ export interface EditorVirtualizationOptions {
   overscan?: number;
   /** Islands kept mounted after they scroll out of view. Zero rebinds every return. Defaults to 32. */
   preserveCapacity?: number;
+  /**
+   * Rows kept mounted from one end of a text selection to the other while the reader scrolls
+   * away, so a selection (and a copy of it) stays whole. Past it only the two ends stay. Default 200.
+   */
+  selectionPinLimit?: number;
   /** The scrolling viewport, not its content. Defaults to the nearest scrollable ancestor. */
   scrollContainer?: HTMLElement | RefObject<HTMLElement | null> | (() => HTMLElement | null);
 }
