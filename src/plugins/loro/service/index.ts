@@ -10,13 +10,16 @@ import {
 } from '@/plugins/common/node/node-id';
 import type { IServiceID } from '@/types';
 
-import { $reconcileRoot, type LoroBinding } from '../binding';
+import { $reconcileRoot, LORO_UNDO_ORIGIN,type LoroBinding } from '../binding';
 import type { LoroAwareness, LoroUserState } from '../plugin/awareness';
 import type { LoroProvider } from '../plugin/types';
+import { LORO_LOCAL_ORIGIN_PREFIX } from '../plugin/utils/history';
 
 /** The map that holds page metadata beside the tree, as `doc.getMap('meta')` does in Yjs. */
 export const LORO_META_KEY = 'meta';
 const TITLE_KEY = 'title';
+/** Origin of `setTitle` commits, which the editor's UndoManager skips. */
+export const LORO_META_ORIGIN = `${LORO_LOCAL_ORIGIN_PREFIX}meta`;
 
 export interface LoroAwarenessUser {
   clientId: string;
@@ -135,7 +138,8 @@ export class LoroService {
     const meta = state.doc.getMap(LORO_META_KEY);
     if (meta.get(TITLE_KEY) === title) return;
     meta.set(TITLE_KEY, title);
-    state.doc.commit();
+    // Not an undo step: Cmd+Z in the body must not rename the page behind the title field.
+    state.doc.commit({ origin: LORO_META_ORIGIN });
   }
 
   subscribe(listener: StateListener): () => void {
@@ -154,12 +158,15 @@ export class LoroService {
     };
   }
 
-  /** Titles that arrive from other peers; this peer's own `setTitle` is not reported. */
+  /**
+   * Titles this peer did not set itself: from other peers, and from an undo or redo of a
+   * meta write made outside `setTitle` (`setTitle` is never an undo step).
+   */
   subscribeTitle(listener: (title: string) => void): () => void {
     const meta = this.getMeta();
     if (!meta) return () => {};
     return meta.subscribe((batch) => {
-      if (batch.by === 'local') return;
+      if (batch.by === 'local' && batch.origin !== LORO_UNDO_ORIGIN) return;
       const title = meta.get(TITLE_KEY);
       if (typeof title === 'string') listener(title);
     });
