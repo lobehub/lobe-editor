@@ -422,6 +422,15 @@ export interface IEditorPlugin<IConfig> {
    */
   destroy(): void;
   /**
+   * Before setDocument writes the document. A returned function runs once the write is
+   * done, whether it succeeded or threw (a collaboration binding pauses in between).
+   */
+  onBeforeDocumentChange?(
+    type: string,
+    content: any,
+    options?: IDocumentOptions,
+  ): (() => void) | void;
+  /**
    * After editor document content is written by setDocument
    */
   onDocumentChange?(type: string, content: any, options?: IDocumentOptions): void;

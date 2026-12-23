@@ -434,7 +434,14 @@ export class Kernel extends EventEmitter implements IEditorKernel {
       this.historyState.undoStack = [];
       this.historyState.current = null;
     }
-    datasource.read(this.editor, content, options);
+    const afterWrite = this.pluginsInstances.map((plugin) =>
+      plugin.onBeforeDocumentChange?.(type, content, options),
+    );
+    try {
+      datasource.read(this.editor, content, options);
+    } finally {
+      afterWrite.forEach((done) => done?.());
+    }
     this.pluginsInstances.forEach((plugin) => {
       plugin.onDocumentChange?.(type, content, options);
     });
