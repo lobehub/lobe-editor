@@ -27,11 +27,12 @@ export interface IReactEditorProps {
 const ConfigInjector: FC<{ config?: Record<string, any> }> = ({ config }) => {
   const [editor] = useLexicalComposerContext();
 
-  useEffect(() => {
-    if (config?.locale && Object.keys(config.locale).length > 0) {
-      editor.registerLocale(config.locale);
-    }
-  }, [editor, config]);
+  const locale = config?.locale;
+  // Registered while rendering, before the editor's children render: anything they translate in
+  // their first render already reads this locale. registerLocale is an idempotent merge.
+  useMemo(() => {
+    if (locale && Object.keys(locale).length > 0) editor.registerLocale(locale);
+  }, [editor, locale]);
 
   return null;
 };
