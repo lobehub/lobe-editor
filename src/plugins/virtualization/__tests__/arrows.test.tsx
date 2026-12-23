@@ -104,8 +104,9 @@ beforeEach(() => {
   // A caret is a 20px line inside its block: line `caretLine` of it.
   Range.prototype.getBoundingClientRect = function (this: Range) {
     const block = layout.topLevelBlock(this.startContainer);
-    const top = (block ? layout.topOf(block) : 0) + caretLine * 20;
-    return layout.rect(top, 20, 1);
+    // Between blocks (beside a block decorator) a collapsed range measures nothing.
+    if (!block) return layout.rect(0, 0, 0);
+    return layout.rect(layout.topOf(block) + caretLine * 20, 20, 1);
   };
   Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
 });
@@ -125,11 +126,33 @@ describe('arrow keys across blocks on the virtualized surface', () => {
     expect(locator.editorOf('b1')!.getRootElement()!.contains(document.activeElement)).toBe(true);
   });
 
-  it('ArrowUp below the first line stays in the block', async () => {
+  it('ArrowUp below the first line is left to the browser, which moves the caret up a line', async () => {
+    const locator = await render();
+    const island = locator.editorOf('b2')!;
+    await caretIn(island, 3);
+    caretLine = 2;
+    let handled = true;
+    await act(() => {
+      handled = island.dispatchCommand(
+        KEY_ARROW_UP_COMMAND,
+        new KeyboardEvent('keydown', { cancelable: true, key: 'ArrowUp' }),
+      );
+      // The browser's default action: the caret goes up a line.
+      caretLine = 1;
+    });
+    await settle();
+    expect(handled).toBe(false);
+    expect(island.getRootElement()!.contains(document.activeElement)).toBe(true);
+  });
+
+  it('ArrowUp where the browser cannot go up (an inline image above the text) goes to the previous block', async () => {
     const locator = await render();
     await caretIn(locator.editorOf('b2')!, 3);
+    // Below the block's top by more than a line, but the browser leaves the caret on its line.
     caretLine = 2;
-    expect(await press(locator.editorOf('b2')!, KEY_ARROW_UP_COMMAND, 'ArrowUp')).toBe(false);
+    await press(locator.editorOf('b2')!, KEY_ARROW_UP_COMMAND, 'ArrowUp');
+    expect(locator.editorOf('b1')!.getRootElement()!.contains(document.activeElement)).toBe(true);
+    expect(caretOf(locator.editorOf('b1'))).toBe(3);
   });
 
   it('ArrowDown on the last line goes to the next block, keeping the column', async () => {
@@ -153,5 +176,24 @@ describe('arrow keys across blocks on the virtualized surface', () => {
     await caretIn(locator.editorOf('b1')!, 'Text 1'.length);
     expect(await press(locator.editorOf('b1')!, KEY_ARROW_RIGHT_COMMAND, 'ArrowRight')).toBe(true);
     expect(caretOf(locator.editorOf('b2'))).toBe(0);
+  });
+
+  it('ArrowDown from a caret on the island root after its block (an image block) goes to the next block', async () => {
+    const locator = await render();
+    const island = locator.editorOf('b1')!;
+    await act(() => {
+      island.getRootElement()!.focus();
+      island.update(
+        () => {
+          const selection = $createRangeSelection();
+          selection.anchor.set('root', 1, 'element');
+          selection.focus.set('root', 1, 'element');
+          $setSelection(selection);
+        },
+        { discrete: true },
+      );
+    });
+    expect(await press(island, KEY_ARROW_DOWN_COMMAND, 'ArrowDown')).toBe(true);
+    expect(locator.editorOf('b2')!.getRootElement()!.contains(document.activeElement)).toBe(true);
   });
 });
