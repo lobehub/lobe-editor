@@ -14,6 +14,7 @@ import { createPortal } from 'react-dom';
 import { useLexicalComposerContext, useLexicalEditor } from '@/editor-kernel/react';
 import { ILinkService } from '@/plugins/link';
 import type { LinkService } from '@/plugins/link/service/i-link-service';
+import { getBlockLocator, watchBlockLocator } from '@/plugins/virtualization/locator/registry';
 import { createDebugLogger } from '@/utils/debug';
 
 import { HIDE_TOOLBAR_COMMAND, registerToolbarCommand } from '../command';
@@ -21,6 +22,15 @@ import { getDOMRangeRect } from '../utils/getDOMRangeRect';
 import { setFloatingElemPosition } from '../utils/setFloatingElemPosition';
 import { styles } from './style';
 import type { ReactToolbarPluginProps } from './type';
+
+/**
+ * The element holding the editor's text: its root, or on a virtualized surface the container of
+ * the island editors (the document editor has no root; its selection mirrors the island's).
+ */
+const surfaceOf = (editor: LexicalEditor): HTMLElement | null => {
+  const locator = getBlockLocator(editor);
+  return locator?.virtual ? locator.container : editor.getRootElement();
+};
 
 const resolveDefaultPortalContainer = (): HTMLElement | null => {
   if (typeof document === 'undefined') return null;
@@ -85,7 +95,7 @@ export const ReactToolbarPlugin: FC<ReactToolbarPluginProps> = ({
         return;
       }
 
-      const rootElement = editor.getRootElement();
+      const rootElement = surfaceOf(editor);
       if (
         selection !== null &&
         nativeSelection !== null &&
@@ -168,12 +178,23 @@ export const ReactToolbarPlugin: FC<ReactToolbarPluginProps> = ({
         editor.dispatchCommand(HIDE_TOOLBAR_COMMAND, undefined);
       });
       const handleMouseUp = handleMouseUpFactory(() => {
+        if (!surface) return;
         editor.update(() => {
           $updateTextFormatFloatingToolbar(editor);
         });
       });
 
-      const rootElement = editor.getRootElement();
+      let surface: HTMLElement | null = null;
+      // A virtualized surface registers its locator after this effect; follow it.
+      const attachSurface = () => {
+        const next = surfaceOf(editor);
+        if (next === surface) return;
+        surface?.removeEventListener('mousedown', handleMouseDown);
+        surface = next;
+        surface?.addEventListener('mousedown', handleMouseDown);
+      };
+      attachSurface();
+      const rootElement = surface as HTMLElement | null;
       const editorWindow =
         editor._window ?? rootElement?.ownerDocument.defaultView ?? globalThis.window ?? null;
       let animationFrameId: number | null = null;
@@ -191,10 +212,8 @@ export const ReactToolbarPlugin: FC<ReactToolbarPluginProps> = ({
       const scrollCleanupOptions = { capture: true } as const;
       const resizeListenerOptions = { passive: true } as const;
 
-      if (rootElement) {
-        rootElement.addEventListener('mousedown', handleMouseDown);
-        document.addEventListener('mouseup', handleMouseUp);
-      }
+      document.addEventListener('mouseup', handleMouseUp);
+      const stopWatchingSurface = watchBlockLocator(editor, attachSurface);
       if (editorWindow) {
         editorWindow.addEventListener('scroll', updateToolbarPosition, scrollListenerOptions);
         editorWindow.document.addEventListener(
@@ -233,10 +252,9 @@ export const ReactToolbarPlugin: FC<ReactToolbarPluginProps> = ({
 
         () => {
           restoreLinkToolbar();
-          if (rootElement) {
-            rootElement.removeEventListener('mousedown', handleMouseDown);
-            document.removeEventListener('mouseup', handleMouseUp);
-          }
+          stopWatchingSurface();
+          surface?.removeEventListener('mousedown', handleMouseDown);
+          document.removeEventListener('mouseup', handleMouseUp);
           if (editorWindow) {
             editorWindow.removeEventListener('scroll', updateToolbarPosition, scrollCleanupOptions);
             editorWindow.document.removeEventListener(
