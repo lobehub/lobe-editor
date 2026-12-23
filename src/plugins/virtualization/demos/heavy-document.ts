@@ -46,10 +46,58 @@ function withIds(node: Json, suffix: string): Json {
   return copy;
 }
 
+const paragraph = (text: string): Json => ({
+  children: [{ detail: 0, format: 0, mode: 'normal', style: '', text, type: 'text', version: 1 }],
+  direction: null,
+  format: '',
+  indent: 0,
+  textFormat: 0,
+  textStyle: '',
+  type: 'paragraph',
+  version: 1,
+});
+
+/**
+ * Footnote references early, midway and late in the page, and their definitions in a section at
+ * the end, out of order: the numbers come from the whole document, not from the mounted blocks.
+ */
+function addFootnotes(children: Json[]) {
+  const cited: string[] = [];
+  for (const [identifier, from] of [
+    ['early', 0.01],
+    ['middle', 0.5],
+    ['late', 0.9],
+  ] as const) {
+    const start = Math.floor(children.length * from);
+    const target = children.slice(start).find((node) => node.type === 'paragraph');
+    if (!target) continue;
+    target.children = [...(target.children ?? []), { identifier, type: 'footnote', version: 1 }];
+    cited.push(identifier);
+  }
+  if (!cited.length) return;
+  children.push({
+    children: [...cited].reverse().map((identifier) => ({
+      children: [paragraph(`The ${identifier} note.`)],
+      direction: null,
+      format: '',
+      identifier,
+      indent: 0,
+      type: 'footnote-definition',
+      version: 1,
+    })),
+    direction: null,
+    format: '',
+    indent: 0,
+    type: 'footnote-section',
+    version: 1,
+  });
+}
+
 export function buildHeavyDocument(count: number) {
   const source = corpusBlocks();
   const children: Json[] = [];
   for (let i = 0; i < count; i++) children.push(withIds(source[i % source.length], String(i)));
+  addFootnotes(children);
   return { root: { children, direction: null, format: '', indent: 0, type: 'root', version: 1 } };
 }
 

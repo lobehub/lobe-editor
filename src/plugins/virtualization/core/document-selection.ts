@@ -1,6 +1,6 @@
 import {
-  $getClipboardDataFromSelection,
   $insertDataTransferForRichText,
+  type LexicalClipboardData,
   setLexicalClipboardDataTransfer,
 } from '@lexical/clipboard';
 import {
@@ -82,11 +82,36 @@ export class DocumentSelection {
     const clipboardData = clipboardOf(event);
     if (!clipboardData) return false;
     (event as Event).preventDefault();
-    const data = this.master.read(() => $getClipboardDataFromSelection());
-    setLexicalClipboardDataTransfer(clipboardData, data);
-    // The document editor's own copy handlers (markdown text/plain) refine what was written.
-    this.master.dispatchCommand(COPY_COMMAND, event as ClipboardEvent);
+    setLexicalClipboardDataTransfer(clipboardData, this.documentData());
     return true;
+  }
+
+  /**
+   * The whole document as clipboard data. Lexical's selection export tests every node against
+   * the selection's node list, quadratic in the node count (minutes on a 2000-block page); the
+   * whole document needs no slicing, so it is exported directly: Lexical JSON, and markdown as
+   * text/plain (as MarkdownPlugin's copy does) or the plain text. No text/html: Lexical builds it
+   * from the selection only (see the Round 2 rulings).
+   */
+  private documentData(): LexicalClipboardData {
+    const { master } = this;
+    const nodes = master.getEditorState().toJSON().root.children;
+    let markdown: string | undefined;
+    try {
+      const value: unknown = this.host.masterKernel?.getDocument('markdown');
+      // Without the trailing newline, as MarkdownPlugin copies.
+      if (typeof value === 'string') markdown = value.replace(/\r?\n$/, '');
+    } catch {
+      // No markdown data source registered.
+    }
+    return {
+      'application/x-lexical-editor': JSON.stringify({
+        namespace: master._config.namespace,
+        nodes,
+      }),
+      'text/plain': markdown ?? master.read(() => $getRoot().getTextContent()),
+      ...(markdown === undefined ? {} : { 'text/markdown': markdown }),
+    };
   }
 
   /** The commands an island hands to the document while the whole document is selected. */

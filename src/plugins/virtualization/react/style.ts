@@ -32,7 +32,7 @@ export const styles = createStaticStyles(({ css, cssVar }) => ({
 
     /* Cmd+A selects the whole document in the document editor (document-selection.ts). */
     &[data-document-selected] [data-virtual-editor-content] {
-      background-color: ${cssVar.controlItemBgActive};
+      background-color: ${cssVar.colorPrimaryBg};
     }
 
     &[data-document-selected] [data-virtual-editor-content] ::selection {

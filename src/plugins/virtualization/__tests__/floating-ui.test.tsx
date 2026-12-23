@@ -173,5 +173,9 @@ describe('block menu over islands', () => {
     await settle();
     expect(texts(master)).not.toContain('Text 1');
     expect(texts(master)).toHaveLength(29);
+    // Focus moves to the row that took its place, so Cmd+Z can undo the deletion.
+    const focused = document.activeElement as HTMLElement;
+    expect(focused.closest('[data-virtual-editor]')).not.toBeNull();
+    expect(focused.textContent).toBe('Text 2');
   });
 });

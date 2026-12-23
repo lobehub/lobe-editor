@@ -35,11 +35,21 @@ export const BlockHandle = memo<{ controller: EditorRecycler; slot: Slot }>(
         key: item.key,
         label: typeof item.label === 'function' ? item.label(menu) : item.label,
         onClick: () => {
+          const index = slot.index;
           setMenu(null);
           item.onClick(menu);
+          // An item that removed the row leaves focus nowhere; keep it on the page (Cmd+Z works).
+          requestAnimationFrame(() => {
+            if (controller.canvas.contains(document.activeElement)) return;
+            controller.editing.focusBlock(
+              Math.min(index, controller.rows.length - 1),
+              false,
+              false,
+            );
+          });
         },
       }));
-    }, [controller, menu]);
+    }, [controller, menu, slot]);
 
     const onPointerDown = (event: ReactPointerEvent) => {
       if (event.button !== 0) return;

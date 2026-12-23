@@ -12,6 +12,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 
 import { blockTypes, buildHeavyDocument } from './heavy-document';
 import { HeavyPlugins } from './heavy-plugins';
+import { PageChrome } from './page-chrome';
 
 const BLOCKS = 2000;
 const BLOCK_SELECTOR = '[data-virtual-editor-content] > *, [data-lexical-editor] > *';
@@ -53,7 +54,8 @@ function useMarks(
 /**
  * An editable 2000-block page shaped like stored documents (code blocks, tables, charts, math,
  * lists, callouts). Type, press Enter, Backspace at a block start, Shift+Arrow across blocks,
- * drag a block by its handle, or type "/" for the slash menu. `?mode=standard` renders the same
+ * drag a block by its handle or click it for the block menu, select text for the format toolbar,
+ * press Cmd+A to select the whole document, or type "/" for the slash menu. `?mode=standard` renders the same
  * document without virtualization, for comparison.
  */
 export default () => {
@@ -119,6 +121,7 @@ export default () => {
       >
         <ReactEditor editor={editor}>
           <HeavyPlugins />
+          <PageChrome editor={editor} virtualized={!standard} />
           {standard ? (
             <>
               <ReactPlainText>

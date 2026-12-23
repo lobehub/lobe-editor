@@ -33,7 +33,7 @@ const settle = (ms = 40) =>
     await new Promise((resolve) => setTimeout(resolve, ms));
   });
 
-async function render(editable = true) {
+async function render(editable = true, blocks = 60) {
   const kernel: IEditor = Editor.createEditor();
   const root = createRoot(layout.viewport.appendChild(document.createElement('div')));
   roots.push(root);
@@ -41,7 +41,7 @@ async function render(editable = true) {
     root.render(
       <ReactEditor editor={kernel}>
         <ReactVirtualizedPlainText
-          content={documentJson(60)}
+          content={documentJson(blocks)}
           editable={editable}
           estimateBlockHeight={() => 100}
           overscan={0}
@@ -135,6 +135,21 @@ describe('select all on the virtualized surface', () => {
     expect(data.get('text/plain')).toContain('Text 0');
     expect(data.get('text/plain')).toContain('Text 59');
     expect(data.get('application/x-lexical-editor')).toContain('Text 59');
+  });
+
+  it('copies a long document without walking the selection per node', async () => {
+    const { island } = await render(true, 3000);
+    await act(() => {
+      island.dispatchCommand(SELECT_ALL_COMMAND, key('a', { metaKey: true }));
+    });
+    const { data, event } = clipboardEvent('copy');
+    const started = performance.now();
+    await act(() => {
+      island.dispatchCommand(COPY_COMMAND, event);
+    });
+    expect(performance.now() - started).toBeLessThan(1500);
+    expect(JSON.parse(data.get('application/x-lexical-editor')!).nodes).toHaveLength(3000);
+    expect(data.get('text/plain')).toContain('Text 2999');
   });
 
   it('deletes the whole document with Backspace, and undo brings it back', async () => {
