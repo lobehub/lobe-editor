@@ -47,6 +47,9 @@ export function createPuller(
   const { $collectDescendants, $positionChild, applyText, readChildren, readNewSubtree, readNode } =
     createReader(s);
 
+  // A pull applies what the room holds, as a stored load does (setEditorStateAsStored): no
+  // transforms, so a reader shows the room's blocks as they are and never writes a local
+  // normalisation of them back. @lexical/yjs syncs with skipTransforms for the same reason.
   const tagsFor = (agent: boolean, extraTags: readonly string[]) => [
     COLLAB_TAG,
     ...(agent ? [AGENT_WRITE_TAG] : []),
@@ -92,7 +95,7 @@ export function createPuller(
         }
         s.initialized = true;
       },
-      { discrete: true, tag: tagsFor(agent, extraTags) },
+      { discrete: true, skipTransforms: true, tag: tagsFor(agent, extraTags) },
     );
     if (!nested) {
       s.activePullAudit = null;
@@ -388,7 +391,7 @@ export function createPuller(
           }
         }
       },
-      { discrete: true, tag: tagsFor(agent, extraTags) },
+      { discrete: true, skipTransforms: true, tag: tagsFor(agent, extraTags) },
     );
     if (!nested) {
       s.activePullAudit = null;

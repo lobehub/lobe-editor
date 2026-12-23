@@ -11,7 +11,12 @@ import {
 } from 'lexical';
 import type { LoroDoc } from 'loro-crdt';
 
-import { inheritMissingSerializedNodeIds } from '@/plugins/common/node/node-id';
+import {
+  $getNodeId,
+  $setNodeId,
+  inheritMissingSerializedNodeIds,
+  isValidContentNodeId,
+} from '@/plugins/common/node/node-id';
 
 import { stable } from './stable';
 import { LOCAL_KEYS, STRUCTURAL_PROPS } from './state';
@@ -103,9 +108,16 @@ export function $updateInPlace(node: LexicalNode, target: Json): boolean {
   const props = withoutDerived(target);
   // Structural props keep the node's own value, so updateFromJSON leaves the nesting alone.
   const structural = STRUCTURAL_PROPS[target.type];
-  if (structural) {
+  const derived = DERIVED_KEYS[target.type];
+  if (structural || derived) {
     const own = node.getLatest().exportJSON() as unknown as Record<string, unknown>;
-    for (const key of Object.keys(structural)) props[key] = own[key];
+    // A derived prop the target carries is applied (a pull or a load brings what its writer
+    // derived, and no transform derives it again here); one it leaves out keeps the node's.
+    for (const key of derived ?? []) {
+      const value = (target as Record<string, unknown>)[key];
+      props[key] = value === undefined ? own[key] : value;
+    }
+    for (const key of Object.keys(structural ?? {})) props[key] = own[key];
   }
   const updated = node.updateFromJSON(props as never);
   return shallow(updated.exportJSON() as Json) === shallow(target);
@@ -122,7 +134,7 @@ function $update(node: LexicalNode, current: Json, target: Json): LexicalNode {
   if ($isElementNode(node)) {
     let element: ElementNode = node;
     if (shallow(current) !== shallow(target) && !$updateInPlace(node, target)) {
-      const replacement = $parseSerializedNode({ ...target, children: [] } as Json);
+      const replacement = $parse({ ...target, children: [] } as Json);
       if (!$isElementNode(replacement)) return node;
       node.replace(replacement, true);
       element = replacement;
@@ -131,7 +143,7 @@ function $update(node: LexicalNode, current: Json, target: Json): LexicalNode {
     return element;
   }
   if (stable(current) === stable(target) || $updateInPlace(node, target)) return node;
-  const replacement = $parseSerializedNode(target);
+  const replacement = $parse(target);
   node.replace(replacement);
   return replacement;
 }
@@ -229,7 +241,7 @@ function $reconcileChildren(
         );
       }
       if (slot === -1) {
-        result.push($parseSerializedNode(target));
+        result.push($build(target));
       } else {
         const [c] = pending.splice(slot, 1);
         result.push($update(current[c], currentJson[c], keepNodeId(currentJson[c], target)));
@@ -263,7 +275,40 @@ function $reconcileChildren(
   }
 }
 
-export function $reconcileRoot(target: SerializedEditorState['root']): void {
+// A new node holds exactly the target's children. Parsing the whole subtree would apply import
+// normalisations once more (an inline code's importJSON adds a cursor each time), so a
+// document that already went through them would grow on every reconcile.
+function $build(target: Json): LexicalNode {
+  if (!target.children) return $parse(target);
+  const node = $parse({ ...target, children: [] } as Json);
+  if ($isElementNode(node)) $reconcileChildren(node, target.children);
+  return node;
+}
+
+/**
+ * `$parseSerializedNode` that keeps the durable id: a node class whose importJSON does not
+ * apply NodeState (the file node) drops it, and the node-id transform that would mint a
+ * new one does not run on a stored load.
+ */
+export function $parse(json: Json): LexicalNode {
+  const node = $parseSerializedNode(json);
+  const nodeId = nodeIdOf(json);
+  if (isValidContentNodeId(nodeId) && $getNodeId(node) !== nodeId) $setNodeId(node, nodeId);
+  return node;
+}
+
+export interface ReconcileOptions {
+  /**
+   * The target is the export of a parsed editor state (a loaded document), so its import
+   * normalisations already ran: it is written as it is instead of being parsed again.
+   */
+  parsed?: boolean;
+}
+
+export function $reconcileRoot(
+  target: SerializedEditorState['root'],
+  options: ReconcileOptions = {},
+): void {
   const root = $getRoot();
   const targetJson = structuredClone(target) as unknown as Json;
   // Unchanged blocks of an id-less target keep their ids, so re-applying a document is a no-op.
@@ -280,7 +325,7 @@ export function $reconcileRoot(target: SerializedEditorState['root']): void {
   const targetStable: string[] = [];
   for (const child of rawTargets) {
     const rawKey = stable(child);
-    if (currentStableSet.has(rawKey)) {
+    if (options.parsed || currentStableSet.has(rawKey)) {
       normalized.push(child);
       targetStable.push(rawKey);
     } else {

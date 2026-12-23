@@ -10,7 +10,7 @@ import {
 } from '@/plugins/common/node/node-id';
 import type { IServiceID } from '@/types';
 
-import { $reconcileRoot, LORO_UNDO_ORIGIN,type LoroBinding } from '../binding';
+import { $reconcileRoot, LORO_UNDO_ORIGIN, type LoroBinding } from '../binding';
 import type { LoroAwareness, LoroUserState } from '../plugin/awareness';
 import type { LoroProvider } from '../plugin/types';
 import { LORO_LOCAL_ORIGIN_PREFIX } from '../plugin/utils/history';
@@ -98,7 +98,11 @@ export class LoroService {
     if (comparable(previous) === comparable(next)) return false;
 
     const target = next.toJSON().root;
-    editor.update(() => $reconcileRoot(target), { discrete: true });
+    // Written as parsed (a stored load), not normalised again by transforms.
+    editor.update(() => $reconcileRoot(target, { parsed: true }), {
+      discrete: true,
+      skipTransforms: true,
+    });
     return comparable(previous) !== comparable(editor.getEditorState());
   }
 

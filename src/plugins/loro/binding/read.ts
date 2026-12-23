@@ -6,17 +6,15 @@ import {
   $isElementNode,
   $isRangeSelection,
   $isTextNode,
-  $parseSerializedNode,
   ElementNode,
   type LexicalNode,
   type NodeKey,
-  type SerializedLexicalNode,
   type TextNode,
 } from 'lexical';
 import type { LoroTreeNode, TreeID } from 'loro-crdt';
 
 import { transformOffset } from './offset';
-import { $updateInPlace } from './reconcile';
+import { $parse, $updateInPlace, type Json } from './reconcile';
 import { stable } from './stable';
 import {
   type BindingState,
@@ -33,12 +31,12 @@ import {
 function $parseFromProps(props: Props, text?: string): LexicalNode {
   const klass = $getEditor()._nodes.get(String(props.type))?.klass;
   const isElement = !!klass && klass.prototype instanceof ElementNode;
-  return $parseSerializedNode({
+  return $parse({
     ...STRUCTURAL_PROPS[String(props.type)],
     ...props,
     ...(text === undefined ? {} : { text }),
     ...(isElement ? { children: [] } : {}),
-  } as unknown as SerializedLexicalNode);
+  } as unknown as Json);
 }
 
 export function createReader(s: BindingState) {
