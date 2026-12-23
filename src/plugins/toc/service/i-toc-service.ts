@@ -1,8 +1,7 @@
-/* eslint-disable no-redeclare */
-/* eslint-disable @typescript-eslint/no-redeclare */
 import { $isHeadingNode } from '@lexical/rich-text';
 import EventEmitter from 'eventemitter3';
 import {
+  $getNodeByKey,
   $getRoot,
   $isElementNode,
   type ElementNode,
@@ -11,6 +10,8 @@ import {
 } from 'lexical';
 
 import { genServiceId } from '@/editor-kernel';
+import { $blockIdOf } from '@/plugins/virtualization/core/document';
+import { getBlockLocator } from '@/plugins/virtualization/locator/registry';
 import type { IServiceID } from '@/types';
 
 import type { TocHeadingTag, TocItem, TocJumpOptions, TocPluginOptions } from '../types';
@@ -105,7 +106,7 @@ export class TocService extends EventEmitter<TocServiceEvents> implements ITocSe
 
   jumpTo(key: string, options?: TocJumpOptions): boolean {
     const element = this.editor?.getElementByKey(key);
-    if (!element) return false;
+    if (!element) return this.revealThroughLocator(key, options);
 
     const behavior = options?.behavior ?? 'smooth';
     const offsetTop = options?.offsetTop ?? 0;
@@ -133,6 +134,25 @@ export class TocService extends EventEmitter<TocServiceEvents> implements ITocSe
 
     this.setActiveKey(key);
 
+    return true;
+  }
+
+  /** A virtualized surface mounts only the blocks near the viewport: let its locator scroll there. */
+  private revealThroughLocator(key: string, options?: TocJumpOptions): boolean {
+    const editor = this.editor;
+    const locator = getBlockLocator(editor);
+    if (!editor || !locator) return false;
+    const blockId = editor.getEditorState().read(() => {
+      const node = $getNodeByKey(key);
+      const top = node?.getTopLevelElement() ?? node;
+      return top ? $blockIdOf(top) : null;
+    });
+    if (!blockId) return false;
+    void locator.reveal(blockId, {
+      behavior: options?.behavior ?? 'smooth',
+      block: options?.block === 'center' ? 'center' : 'start',
+    });
+    this.setActiveKey(key);
     return true;
   }
 

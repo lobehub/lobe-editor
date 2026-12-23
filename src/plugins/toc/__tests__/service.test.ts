@@ -4,6 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 import Editor from '@/editor-kernel';
 import { CommonPlugin } from '@/plugins/common';
 import { MarkdownPlugin } from '@/plugins/markdown';
+import { $getNodeId } from '@/plugins/common/node/node-id';
+import { type BlockLocator, registerBlockLocator } from '@/plugins/virtualization/locator/registry';
+import { $getRoot } from 'lexical';
 
 import { TocPlugin } from '../plugin';
 import { ITocService, TocService } from '../service';
@@ -45,6 +48,35 @@ describe('TocService', () => {
     expect(service.jumpTo('heading-a', { behavior: 'auto', offsetTop: 16 })).toBe(true);
     expect(scrollTo).toHaveBeenCalledWith({ behavior: 'auto', top: 104 });
     expect(service.getActiveKey()).toBe('heading-a');
+  });
+
+  it('jumps to an unmounted heading through the block locator under virtualization', async () => {
+    const kernel = Editor.createEditor().registerPlugins([CommonPlugin, MarkdownPlugin, TocPlugin]);
+    const lexical = kernel.initNodeEditor()!;
+    kernel.setDocument('markdown', '# Intro\n\nBody\n\n## Details\n\nMore');
+    await nextTick();
+    const service = kernel.requireService(ITocService)!;
+    const details = service.getFlatItems()[1];
+    const nodeId = lexical.read(() => $getNodeId($getRoot().getChildAtIndex(2)!));
+    expect(nodeId).toBeTruthy();
+
+    // No DOM: a virtualized surface renders the document in islands.
+    expect(lexical.getElementByKey(details.key)).toBeNull();
+    expect(service.jumpTo(details.key)).toBe(false);
+
+    const reveal = vi.fn(async () => null);
+    const unregister = registerBlockLocator(lexical, {
+      editorOf: () => null,
+      element: () => null,
+      offset: () => null,
+      reveal,
+      subscribe: () => () => {},
+      virtual: true,
+    } satisfies BlockLocator);
+    expect(service.jumpTo(details.key, { behavior: 'auto', block: 'center' })).toBe(true);
+    expect(reveal).toHaveBeenCalledWith(nodeId, { behavior: 'auto', block: 'center' });
+    expect(service.getActiveKey()).toBe(details.key);
+    unregister();
   });
 
   it('refreshes toc items when document headings change', async () => {
