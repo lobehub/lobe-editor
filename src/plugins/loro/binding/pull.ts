@@ -24,7 +24,7 @@ import {
   TREE_NAME,
 } from './state';
 
-export function createPuller(s: BindingState, editor: LexicalEditor) {
+export function createPuller(s: BindingState, editor: LexicalEditor, afterPull?: () => void) {
   const {
     $unlinkLexicalSubtree,
     alive,
@@ -43,8 +43,18 @@ export function createPuller(s: BindingState, editor: LexicalEditor) {
   const { $collectDescendants, $positionChild, applyText, readChildren, readNewSubtree, readNode } =
     createReader(s);
 
-  const pullFull = (agent = false) => {
+  const tagsFor = (agent: boolean, extraTags: readonly string[]) => [
+    COLLAB_TAG,
+    ...(agent ? [AGENT_WRITE_TAG] : []),
+    ...extraTags,
+  ];
+
+  const pullFull = (agent = false, extraTags: readonly string[] = []) => {
+    // Inside another update (an undo command) this one joins it and commits later, so the
+    // update listener still needs the audit then.
+    const nested = editor._updating;
     const audit: PullAudit = {
+      children: new Map(),
       parents: new Map(),
       textParents: new Map(),
       texts: new Map(),
@@ -78,12 +88,20 @@ export function createPuller(s: BindingState, editor: LexicalEditor) {
         }
         s.initialized = true;
       },
-      { discrete: true, tag: agent ? [COLLAB_TAG, AGENT_WRITE_TAG] : COLLAB_TAG },
+      { discrete: true, tag: tagsFor(agent, extraTags) },
     );
-    s.activePullAudit = null;
+    if (!nested) {
+      s.activePullAudit = null;
+      afterPull?.();
+    }
   };
 
-  const pullIncremental = (agent: boolean, batches: LoroEventBatch[]) => {
+  const pullIncremental = (
+    agent: boolean,
+    batches: LoroEventBatch[],
+    extraTags: readonly string[] = [],
+  ) => {
+    const nested = editor._updating;
     const roots = tree.roots();
     const rootTreeNode = roots[0];
     if (
@@ -92,7 +110,7 @@ export function createPuller(s: BindingState, editor: LexicalEditor) {
       !rootTreeNode ||
       keyToId.get('root') !== rootTreeNode.id
     ) {
-      pullFull(agent);
+      pullFull(agent, extraTags);
       return;
     }
 
@@ -148,7 +166,7 @@ export function createPuller(s: BindingState, editor: LexicalEditor) {
 
     if (!hasTreeEvent) return;
     if (needsFull) {
-      pullFull(agent);
+      pullFull(agent, extraTags);
       return;
     }
 
@@ -174,6 +192,7 @@ export function createPuller(s: BindingState, editor: LexicalEditor) {
     }
 
     const audit: PullAudit = {
+      children: new Map(),
       parents: new Map(),
       textParents: new Map(),
       texts: new Map(),
@@ -215,6 +234,7 @@ export function createPuller(s: BindingState, editor: LexicalEditor) {
             let prevNode: LexicalNode | null = null;
             let cursor: LexicalNode | null = parentNode.getFirstChild();
             let count = 0;
+            const placed: NodeKey[] = [];
 
             for (const child of parentTreeNode.children() ?? []) {
               const existingKey = idToKey.get(child.id);
@@ -260,6 +280,7 @@ export function createPuller(s: BindingState, editor: LexicalEditor) {
               prevNode = nextPos.prevNode;
               cursor = nextPos.cursor;
               count += 1;
+              placed.push(node.getKey());
 
               if ($isTextNode(node) && (isNew || forceReadChildren)) {
                 audit.texts.set(node.getKey(), node.getTextContent());
@@ -280,6 +301,7 @@ export function createPuller(s: BindingState, editor: LexicalEditor) {
 
             expectedCounts.set(parentId, count);
             audit.parents.set(parentKey, count);
+            audit.children.set(parentKey, placed);
           }
         }
 
@@ -360,9 +382,12 @@ export function createPuller(s: BindingState, editor: LexicalEditor) {
           }
         }
       },
-      { discrete: true, tag: agent ? [COLLAB_TAG, AGENT_WRITE_TAG] : COLLAB_TAG },
+      { discrete: true, tag: tagsFor(agent, extraTags) },
     );
-    s.activePullAudit = null;
+    if (!nested) {
+      s.activePullAudit = null;
+      afterPull?.();
+    }
   };
 
   return { pullFull, pullIncremental };

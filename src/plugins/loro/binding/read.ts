@@ -127,6 +127,7 @@ export function createReader(s: BindingState) {
     let prevNode: LexicalNode | null = null;
     let cursor: LexicalNode | null = parent.getFirstChild();
     let count = 0;
+    const placed: NodeKey[] = [];
     const parentKey = parent.getKey();
     for (const child of children) {
       let node: LexicalNode;
@@ -142,6 +143,7 @@ export function createReader(s: BindingState) {
       prevNode = nextPos.prevNode;
       cursor = nextPos.cursor;
       count += 1;
+      placed.push(node.getKey());
       if (audit && $isTextNode(node)) {
         audit.texts.set(node.getKey(), node.getTextContent());
         audit.textParents.set(node.getKey(), parentKey);
@@ -150,7 +152,10 @@ export function createReader(s: BindingState) {
         readChildren(node, child.children() ?? [], visited, audit);
       }
     }
-    if (audit) audit.parents.set(parentKey, count);
+    if (audit) {
+      audit.parents.set(parentKey, count);
+      audit.children.set(parentKey, placed);
+    }
   };
 
   const readNewSubtree = (
@@ -164,6 +169,7 @@ export function createReader(s: BindingState) {
     let prevNode: LexicalNode | null = null;
     let cursor: LexicalNode | null = parent.getFirstChild();
     let count = 0;
+    const placed: NodeKey[] = [];
     const parentKey = parent.getKey();
     for (const child of children) {
       let node: LexicalNode;
@@ -181,6 +187,7 @@ export function createReader(s: BindingState) {
       prevNode = nextPos.prevNode;
       cursor = nextPos.cursor;
       count += 1;
+      placed.push(node.getKey());
       if ($isTextNode(node)) {
         audit.texts.set(node.getKey(), node.getTextContent());
         audit.textParents.set(node.getKey(), parentKey);
@@ -197,6 +204,7 @@ export function createReader(s: BindingState) {
       }
     }
     audit.parents.set(parentKey, count);
+    audit.children.set(parentKey, placed);
   };
 
   const $collectDescendants = (node: ElementNode, out: LexicalNode[]) => {

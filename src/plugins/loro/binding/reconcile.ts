@@ -5,7 +5,6 @@ import {
   $isTextNode,
   $parseSerializedNode,
   type ElementNode,
-  type LexicalEditor,
   type LexicalNode,
   type SerializedEditorState,
   type SerializedLexicalNode,
@@ -14,7 +13,6 @@ import type { LoroDoc } from 'loro-crdt';
 
 import { inheritMissingSerializedNodeIds } from '@/plugins/common/node/node-id';
 
-import { createLoroBinding } from './binding';
 import { stable } from './stable';
 
 export type Json = SerializedLexicalNode & {
@@ -130,6 +128,34 @@ function $update(node: LexicalNode, current: Json, target: Json): LexicalNode {
   return replacement;
 }
 
+const contentKeys = new WeakMap<Json, string>();
+
+function contentOf(json: Json): unknown {
+  const { children, ...rest } = json as Json & Record<string, unknown>;
+  delete rest.id;
+  for (const key of LOCAL_KEYS) delete rest[key];
+  for (const key of DERIVED_KEYS[json.type] ?? []) delete rest[key];
+  const properties = rest.$?.properties;
+  if (properties) {
+    const { nodeId: _nodeId, ...others } = properties;
+    const state = { ...rest.$, properties: others } as Record<string, unknown>;
+    if (Object.keys(others).length === 0) delete state.properties;
+    if (Object.keys(state).length === 0) delete rest.$;
+    else rest.$ = state as Json['$'];
+  }
+  return children ? { ...rest, children: children.map(contentOf) } : rest;
+}
+
+// A node's serialized form without durable ids, so blocks compare by what they hold.
+function contentKey(json: Json): string {
+  let key = contentKeys.get(json);
+  if (key === undefined) {
+    key = stable(contentOf(json));
+    contentKeys.set(json, key);
+  }
+  return key;
+}
+
 // A target without an id (Markdown, an agent's LiteXML) edits the block it pairs with;
 // dropping the id would have the node-id transform mint a new one on every peer.
 function keepNodeId(current: Json, target: Json): Json {
@@ -180,7 +206,20 @@ function $reconcileChildren(
           : pending.findIndex(
               (c) => nodeIdOf(currentJson[c]) === blockId && pairable(currentJson[c], target),
             );
-      if (slot === -1) slot = pending.findIndex((c) => pairable(currentJson[c], target));
+      // An id-less target (Markdown) pairs by content first, and never takes a block whose
+      // content a later target in this run still matches.
+      if (slot === -1) {
+        const key = contentKey(target);
+        slot = pending.findIndex(
+          (c) => contentKey(currentJson[c]) === key && pairable(currentJson[c], target),
+        );
+      }
+      if (slot === -1) {
+        const claimed = new Set(targets.slice(t + 1, j).map(contentKey));
+        slot = pending.findIndex(
+          (c) => pairable(currentJson[c], target) && !claimed.has(contentKey(currentJson[c])),
+        );
+      }
       if (slot === -1) {
         result.push($parseSerializedNode(target));
       } else {
@@ -248,20 +287,4 @@ export function $reconcileRoot(target: SerializedEditorState['root']): void {
     currentStable,
     targetStable,
   });
-}
-
-export function editAtVersion(
-  doc: LoroDoc,
-  frontiers: Frontiers,
-  createEditor: () => LexicalEditor,
-  target: SerializedEditorState,
-  commitMessage?: string,
-): Uint8Array {
-  const fork = doc.forkAt(frontiers);
-  const editor = createEditor();
-  const binding = createLoroBinding(editor, fork, { commitMessage });
-  const from = fork.oplogVersion();
-  editor.update(() => $reconcileRoot(target.root), { discrete: true });
-  binding.dispose();
-  return fork.export({ from, mode: 'update' });
 }
