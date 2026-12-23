@@ -82,3 +82,23 @@ export function findAnchorIndex(
     heights.find(Math.max(0, getScrollTop(viewport) - getCanvasTop(canvas, viewport)))
   );
 }
+
+/** The DOM nodes at the ends of a non-collapsed selection inside the canvas, or null. */
+export function selectionEnds(canvas: HTMLElement) {
+  const selection = document.getSelection?.();
+  if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
+  const nodes = [selection.anchorNode, selection.focusNode].filter(
+    (node): node is Node => !!node && canvas.contains(node),
+  );
+  return nodes.length ? { nodes } : null;
+}
+
+/** The row indices of the selection ends, ordered, when both are in mounted islands. */
+export function selectionRows(slots: Slot[], nodes: Node[]): [number, number] | null {
+  const rows = nodes.flatMap((node) => {
+    const slot = slots.find((item) => item.active && item.element?.contains(node));
+    return slot ? [slot.index] : [];
+  });
+  if (rows.length < 2) return null;
+  return [Math.min(...rows), Math.max(...rows)];
+}

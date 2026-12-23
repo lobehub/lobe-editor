@@ -13,6 +13,7 @@ import { KernelPlugin } from '@/editor-kernel/plugin';
 import type { IEditorKernel, IEditorPlugin, IEditorPluginConstructor } from '@/types';
 
 import { IBlockMenuService } from '../../block/service';
+import { getBlockLocator } from '../../virtualization/locator/registry';
 import type { ISlashOption, SlashOptions } from '../service/i-slash-service';
 import { ISlashService, SlashService } from '../service/i-slash-service';
 import { getQueryTextForSearch, lastIndexOfTrigger, tryToPositionRange } from '../utils/utils';
@@ -204,6 +205,9 @@ export const SlashPlugin: IEditorPluginConstructor<SlashPluginOptions> = class
 
     this.register(
       editor.registerUpdateListener(() => {
+        // A virtualized document's editor has no DOM to anchor the menu to: its island editors,
+        // which hold the caret, open and close it.
+        if (getBlockLocator(editor)?.virtual) return;
         editor.getEditorState().read(() => {
           if (!editor.isEditable()) {
             // Trigger close
