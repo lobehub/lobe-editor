@@ -64,3 +64,6 @@ Dockerfile*
 *.mdc
 *.sql
 *.toml
+
+# stored-document regression corpus (machine-written fixtures)
+src/__tests__/stored-document-corpus/fixtures

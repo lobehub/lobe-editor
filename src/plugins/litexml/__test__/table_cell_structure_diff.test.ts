@@ -247,8 +247,10 @@ describe('LiteXML structural table cell diffs', () => {
     rows = getRows(editor);
     assertRowsContainOnlyCells(rows);
     expect(table.colWidths).toEqual([250, 250, 250]);
-    expect(rows.map((row) => row.children.length)).toEqual([3, 2, 3]);
-    expect(rows[1].children.map(getText)).toEqual(['橙子', '30']);
+    // Since Lexical 0.54 the table transform keeps an edited table rectangular: the row whose
+    // cell was removed gets an empty cell at its end instead of staying one cell short.
+    expect(rows.map((row) => row.children.length)).toEqual([3, 3, 3]);
+    expect(rows[1].children.map(getText)).toEqual(['橙子', '30', '']);
   });
 
   it('exports the proposed inserted and removed columns as valid applied LiteXML', async () => {

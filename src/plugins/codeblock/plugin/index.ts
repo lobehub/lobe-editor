@@ -27,8 +27,6 @@ import { CustomTokenizer, registerCodeCommand } from '../command';
 import { getCodeLanguageByInput } from '../utils/language';
 import { registerCodeHighlighting, toCodeTheme } from './CodeHighlighter';
 
-const origin = CodeNode.importDOM;
-
 const LANGUAGE_DATA_ATTRIBUTE = 'data-language';
 const MAX_LENGTH = 8000;
 
@@ -40,16 +38,25 @@ function $convertPreElement(domNode: HTMLElement): DOMConversionOutput {
   return { node: $createCodeNode(language) };
 }
 
-CodeNode.importDOM = () => {
-  const node = origin();
-  if (node) {
-    node.pre = () => ({
-      conversion: $convertPreElement,
-      priority: 0,
-    });
-  }
-  // Custom logic for handling imported DOM
-  return node;
+// Since Lexical 0.54, CodeNode declares its DOM conversions in its `$config()` record and the
+// static `importDOM` is only synthesized from it when the class is first registered. Extend the
+// record instead, so the size guard on `<pre>` replaces the built-in rule while the rules for
+// `<code>`, `<div>` and GitHub code tables stay in place.
+const getCodeNodeConfig = CodeNode.prototype.$config;
+CodeNode.prototype.$config = function (this: CodeNode) {
+  const config = getCodeNodeConfig.call(this);
+  const codeConfig = config.code;
+  if (!codeConfig) return config;
+  return this.config('code', {
+    ...codeConfig,
+    importDOM: {
+      ...codeConfig.importDOM,
+      pre: () => ({
+        conversion: $convertPreElement,
+        priority: 0,
+      }),
+    },
+  });
 };
 
 export interface CodeblockPluginOptions {

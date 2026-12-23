@@ -68,9 +68,9 @@ describe('useScrollFocusedTableCellIntoView', () => {
       editor.update(
         () => {
           const table = $createTableNodeWithDimensions(1, 2, false);
-          const row = table.getFirstChildOrThrow<TableRowNode>();
-          const firstCell = row.getFirstChildOrThrow<TableCellNode>();
-          const secondCell = row.getLastChildOrThrow<TableCellNode>();
+          const row = table.getFirstChildOrThrow() as TableRowNode;
+          const firstCell = row.getFirstChildOrThrow() as TableCellNode;
+          const secondCell = row.getLastChildOrThrow() as TableCellNode;
           firstCellKey = firstCell.getKey();
           secondCellKey = secondCell.getKey();
           $getRoot().append(table);
@@ -85,7 +85,7 @@ describe('useScrollFocusedTableCellIntoView', () => {
     expect(scrollIntoView).toHaveBeenLastCalledWith({ block: 'nearest', inline: 'nearest' });
 
     act(() => {
-      editor.update(() => $getNodeByKey<TableCellNode>(secondCellKey)!.selectStart(), {
+      editor.update(() => ($getNodeByKey(secondCellKey) as TableCellNode).selectStart(), {
         discrete: true,
       });
     });
@@ -93,7 +93,7 @@ describe('useScrollFocusedTableCellIntoView', () => {
     expect(scrollIntoView).toHaveBeenCalledTimes(2);
 
     act(() => {
-      editor.update(() => $getNodeByKey<TableCellNode>(secondCellKey)!.selectEnd(), {
+      editor.update(() => ($getNodeByKey(secondCellKey) as TableCellNode).selectEnd(), {
         discrete: true,
       });
     });

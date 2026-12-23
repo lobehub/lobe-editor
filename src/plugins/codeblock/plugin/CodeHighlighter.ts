@@ -250,7 +250,10 @@ function codeNodeTransform(node: CodeNode, editor: LexicalEditor, tokenizer: Tok
           waitingNodesCurrentlyHighlighting.delete(next);
           requestAnimationFrame(() => {
             editor.getEditorState().read(() => {
-              codeNodeTransform($getNodeByKey(next) as CodeNode, editor, tokenizer);
+              // The waiting code block can be gone by the next frame (the document was
+              // replaced or the editor destroyed).
+              const nextNode = $getNodeByKey(next);
+              if ($isCodeNode(nextNode)) codeNodeTransform(nextNode, editor, tokenizer);
             });
           });
         }

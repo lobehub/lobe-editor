@@ -7,7 +7,7 @@ import type {
   SerializedElementNode,
   Spread,
 } from 'lexical';
-import { $applyNodeReplacement } from 'lexical';
+import { $applyNodeReplacement, setDOMUnmanaged } from 'lexical';
 
 import {
   getKernelFromEditor,
@@ -89,6 +89,10 @@ export class DiffNode extends CardLikeElementNode {
     const toolbar = document.createElement('div');
     toolbar.className = 'toolbar';
     toolbar.dataset.lexicalDecorator = 'true';
+    // React renders the review toolbar into this element through a portal. Since Lexical 0.54
+    // the mutation observer evicts DOM it does not manage from an element node's DOM, which
+    // emptied the toolbar and made React fail when it later unmounted it.
+    setDOMUnmanaged(toolbar);
     el.append(toolbar);
 
     const content = document.createElement('div');

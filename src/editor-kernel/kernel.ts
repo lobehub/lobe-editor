@@ -5,6 +5,7 @@ import { $createTableSelection, $isTableNode, $isTableSelection } from '@lexical
 import { get, merge, template, templateSettings } from 'es-toolkit/compat';
 import EventEmitter from 'eventemitter3';
 import type {
+  AnyLexicalCommand,
   CommandListener,
   CommandListenerPriority,
   CommandPayloadType,
@@ -419,6 +420,13 @@ export class Kernel extends EventEmitter implements IEditorKernel {
     if (!this.editor) {
       this.logger.error('❌ Editor not initialized');
       throw new Error(`Editor is not initialized.`);
+    }
+    // A node transform registered by a plugin can leave a pending update behind (for example
+    // the empty root an editor starts with). Commit it before the document is replaced, unless
+    // setDocument is called from inside that update, so the stored document is reconciled
+    // against the committed state rather than a stale writable copy.
+    if (!this.editor._updating) {
+      this.editor.read('force-commit', () => {});
     }
     // Clear history if not keeping history
     if (!options?.keepHistory) {
@@ -946,7 +954,7 @@ export class Kernel extends EventEmitter implements IEditorKernel {
     return service as T;
   }
 
-  dispatchCommand<TCommand extends LexicalCommand<unknown>>(
+  dispatchCommand<TCommand extends AnyLexicalCommand>(
     type: TCommand,
     payload: CommandPayloadType<TCommand>,
   ): boolean {
@@ -1010,7 +1018,7 @@ export class Kernel extends EventEmitter implements IEditorKernel {
   }
 
   private _commands: Commands = new Map();
-  private _commandsClean: Map<LexicalCommand<unknown>, () => void> = new Map();
+  private _commandsClean: Map<AnyLexicalCommand, () => void> = new Map();
 
   registerHotkey(
     hotkeyId: HotkeyId,
