@@ -3,24 +3,14 @@ import {
   $getNodeByKey,
   $getRoot,
   $getSelection,
-  $isElementNode,
   $isRangeSelection,
   $setSelection,
   COLLABORATION_TAG,
-  COMMAND_PRIORITY_CRITICAL,
   HISTORY_MERGE_TAG,
-  KEY_ARROW_DOWN_COMMAND,
-  KEY_ARROW_LEFT_COMMAND,
-  KEY_ARROW_RIGHT_COMMAND,
-  KEY_ARROW_UP_COMMAND,
-  KEY_BACKSPACE_COMMAND,
-  KEY_DELETE_COMMAND,
   type LexicalEditor,
   type LexicalNode,
-  REDO_COMMAND,
   SKIP_DOM_SELECTION_TAG,
   SKIP_SCROLL_INTO_VIEW_TAG,
-  UNDO_COMMAND,
   type UpdateListenerPayload,
 } from 'lexical';
 
@@ -31,6 +21,7 @@ import { VIRTUAL_ISLAND_TAG_PREFIX } from './document';
 import { DocumentSelection } from './document-selection';
 import { relayDocumentServices } from './document-services';
 import { bindTags } from './island';
+import { registerIslandKeys } from './keys';
 import type { Slot } from './layout';
 import { IslandMerge } from './merge';
 import { mergeBlocks } from './merge-blocks';
@@ -38,18 +29,6 @@ import { $fromBlockPoint, $toBlockPoint, type BlockPoint } from './points';
 import type { EditorRecycler, Island } from './recycler';
 import { $syncChildren } from './sync';
 import { VIRTUAL_BIND_TAG as BIND_TAG, VIRTUAL_SELECTION_TAG } from './tags';
-
-/** A collapsed caret at the very start (or end) of the island's content. */
-function $atEdge(end: boolean) {
-  const selection = $getSelection();
-  if (!$isRangeSelection(selection) || !selection.isCollapsed()) return false;
-  const node = end ? $getRoot().getLastDescendant() : $getRoot().getFirstDescendant();
-  if (!node) return false;
-  const { anchor } = selection;
-  if (anchor.key === node.getKey()) return anchor.offset === (end ? node.getTextContentSize() : 0);
-  // An empty block: the caret sits on the element itself.
-  return $isElementNode(node) && anchor.key === node.getKey();
-}
 
 const clearTopLevelId = (data: SerializedBlock) => {
   if (!data.$?.properties) return;
@@ -148,7 +127,6 @@ export class IslandEditing {
 
   attach(slot: Slot, island: Island, editor: LexicalEditor) {
     const { host } = this;
-    const master = host.master;
     const relay = host.masterKernel?.getLexicalEditor()
       ? (island.kernel as IEditorKernel).relayHighCommands?.(host.masterKernel as IEditorKernel)
       : undefined;
@@ -157,78 +135,7 @@ export class IslandEditing {
       this.all.register(editor),
       relayDocumentServices(host, island, editor),
       editor.registerUpdateListener((payload) => this.onIslandUpdate(slot, island, payload)),
-      editor.registerCommand(
-        UNDO_COMMAND,
-        () => {
-          if (!this.editable) return false;
-          master.dispatchCommand(UNDO_COMMAND, undefined);
-          return true;
-        },
-        COMMAND_PRIORITY_CRITICAL,
-      ),
-      editor.registerCommand(
-        REDO_COMMAND,
-        () => {
-          if (!this.editable) return false;
-          master.dispatchCommand(REDO_COMMAND, undefined);
-          return true;
-        },
-        COMMAND_PRIORITY_CRITICAL,
-      ),
-      editor.registerCommand(
-        KEY_BACKSPACE_COMMAND,
-        (event) => {
-          if (!this.editable || !$atEdge(false) || !this.merge.joinNeighbor(slot, true))
-            return false;
-          event?.preventDefault();
-          return true;
-        },
-        COMMAND_PRIORITY_CRITICAL,
-      ),
-      editor.registerCommand(
-        KEY_DELETE_COMMAND,
-        (event) => {
-          if (!this.editable || !$atEdge(true) || !this.merge.joinNeighbor(slot, false))
-            return false;
-          event?.preventDefault();
-          return true;
-        },
-        COMMAND_PRIORITY_CRITICAL,
-      ),
-      editor.registerCommand(
-        KEY_ARROW_UP_COMMAND,
-        (event) => {
-          if (event?.shiftKey) return this.merge.extendForKey(slot, 'up');
-          if (!$atEdge(false) || slot.index === 0) return false;
-          event?.preventDefault();
-          this.focusBlock(slot.index - 1, true);
-          return true;
-        },
-        COMMAND_PRIORITY_CRITICAL,
-      ),
-      editor.registerCommand(
-        KEY_ARROW_DOWN_COMMAND,
-        (event) => {
-          if (event?.shiftKey) return this.merge.extendForKey(slot, 'down');
-          if (!$atEdge(true)) return false;
-          const index = slot.index + island.ids.length;
-          if (index >= host.rows.length) return false;
-          event?.preventDefault();
-          this.focusBlock(index);
-          return true;
-        },
-        COMMAND_PRIORITY_CRITICAL,
-      ),
-      editor.registerCommand(
-        KEY_ARROW_LEFT_COMMAND,
-        (event) => !!event?.shiftKey && this.merge.extendForKey(slot, 'left'),
-        COMMAND_PRIORITY_CRITICAL,
-      ),
-      editor.registerCommand(
-        KEY_ARROW_RIGHT_COMMAND,
-        (event) => !!event?.shiftKey && this.merge.extendForKey(slot, 'right'),
-        COMMAND_PRIORITY_CRITICAL,
-      ),
+      registerIslandKeys(host, this, slot, island, editor),
       editor.registerRootListener((root, previous) => {
         previous?.removeEventListener('compositionend', onCompositionEnd);
         root?.addEventListener('compositionend', onCompositionEnd);
