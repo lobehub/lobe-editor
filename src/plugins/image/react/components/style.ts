@@ -1,5 +1,16 @@
 import { createStaticStyles } from '@lobehub/ui';
 
+import { inDocumentLayout } from '@/plugins/common/react/documentScope';
+
+// Document layouts: a quieter caption a little further from the image.
+const documentCaption = `
+  ${inDocumentLayout()} {
+    margin-block-start: 0.75em;
+    font-size: 0.8125em;
+    line-height: 1.6;
+  }
+`;
+
 export const styles = createStaticStyles(({ css, cssVar }) => ({
   brokenImage: css`
     width: 200px;
@@ -16,6 +27,8 @@ export const styles = createStaticStyles(({ css, cssVar }) => ({
     color: ${cssVar.colorTextSecondary};
     text-align: center;
     word-break: break-word;
+
+    ${documentCaption}
   `,
 
   captionInput: css`
@@ -42,6 +55,8 @@ export const styles = createStaticStyles(({ css, cssVar }) => ({
     &:focus-visible {
       box-shadow: inset 0 -1px 0 ${cssVar.colorBorder};
     }
+
+    ${documentCaption}
   `,
 
   fadeIn: css`

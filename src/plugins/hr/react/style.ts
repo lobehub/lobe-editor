@@ -1,5 +1,7 @@
 import { createStaticStyles } from '@lobehub/ui';
 
+import { inDocumentLayout } from '@/plugins/common/react/documentScope';
+
 export const styles = createStaticStyles(
   ({ css, cssVar }) => css`
     cursor: pointer;
@@ -25,6 +27,13 @@ export const styles = createStaticStyles(
     &.selected {
       outline: 2px solid ${cssVar.yellow};
       outline-offset: 0;
+    }
+
+    /* Document layouts: a short centred rule instead of a full-width dashed line. */
+    ${inDocumentLayout()} hr {
+      width: 60px;
+      margin-inline: auto;
+      border-block-end-style: solid;
     }
   `,
 );

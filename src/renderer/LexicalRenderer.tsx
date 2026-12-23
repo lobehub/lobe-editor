@@ -7,6 +7,10 @@ import { motion } from 'motion/react';
 import { createElement, type ReactElement, type ReactNode, use, useMemo } from 'react';
 
 import { setEditorStateAsStored } from '@/editor-kernel/utils';
+import {
+  EDITOR_VARIANT_ATTRIBUTE,
+  getEditorVariantAttribute,
+} from '@/plugins/common/react/documentScope';
 
 import { renderNode } from './engine/render-tree';
 import { rendererNodes } from './nodes';
@@ -64,7 +68,8 @@ export function LexicalRenderer({
   const tree = createElement(
     Tag,
     {
-      className: getRendererClassName(className),
+      className: getRendererClassName(className, variant),
+      [EDITOR_VARIANT_ATTRIBUTE]: getEditorVariantAttribute(variant),
       style: { ...cssVars, ...style },
     },
     createElement('div', null, content),

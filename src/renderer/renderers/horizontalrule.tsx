@@ -1,6 +1,8 @@
 import { createStaticStyles } from '@lobehub/ui';
 import { createElement, type ReactNode } from 'react';
 
+import { inDocumentLayout } from '@/plugins/common/react/documentScope';
+
 const useStyles = createStaticStyles(
   ({ css, cssVar }) => css`
     display: flex;
@@ -18,6 +20,12 @@ const useStyles = createStaticStyles(
       border-block-start: none;
       border-inline-start: none;
       border-inline-end: none;
+    }
+
+    ${inDocumentLayout()} hr {
+      width: 60px;
+      margin-inline: auto;
+      border-block-end-style: solid;
     }
   `,
 );

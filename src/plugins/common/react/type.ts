@@ -88,10 +88,18 @@ export interface ReactPlainTextProps {
   pasteVSCodeAsCodeBlock?: boolean;
   style?: CSSProperties;
   theme?: CommonPluginOptions['theme'] & {
+    /** Body font size in px. Pins the size on document layouts, which otherwise follow the editor width */
     fontSize?: number;
+    /** Heading scale multiplier; only the chat variant uses it */
     headerMultiple?: number;
+    /** Body line height. Pins it on document layouts (default 1.75) */
     lineHeight?: number;
     marginMultiple?: number;
   };
+  /**
+   * `default`: document layout chosen by the editor's own width (article from 720px, panel below).
+   * `chat`: compact chat layout.
+   * @default 'default'
+   */
   variant?: 'default' | 'chat';
 }

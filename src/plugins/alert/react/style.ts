@@ -1,5 +1,7 @@
 import { createStaticStyles } from '@lobehub/ui';
 
+import { inDocumentLayout } from '@/plugins/common/react/documentScope';
+
 export const styles = createStaticStyles(({ css, cssVar }) => ({
   alert: css`
     --alert-color: ${cssVar.colorInfo};
@@ -41,6 +43,17 @@ export const styles = createStaticStyles(({ css, cssVar }) => ({
 
     [data-alert-content='true'] > *:last-child {
       margin-block-end: 0;
+    }
+
+    /* Document layouts: no tint, a 2px bar in the alert colour on the leading edge. */
+    ${inDocumentLayout()} {
+      margin-block: var(--lobe-markdown-paragraph-gap);
+      padding-block: 2px;
+      padding-inline: 16px 0;
+      border-inline-start: 2px solid var(--alert-color);
+      border-radius: 0;
+
+      background: transparent;
     }
   `,
   header: css`

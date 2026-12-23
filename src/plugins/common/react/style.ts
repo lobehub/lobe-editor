@@ -1,6 +1,15 @@
 import { createStaticStyles, cx, keyframes } from '@lobehub/ui';
 
 import type { CommonPluginOptions } from '../plugin';
+import { styles as placeholderStyles } from './Placeholder/style';
+
+/** Container name of a document-layout editor root. */
+export const DOCUMENT_CONTAINER_NAME = 'lobe-editor-document';
+/** Content width (px) from which a document editor uses the article layout. */
+export const DOCUMENT_ARTICLE_MIN_WIDTH = 720;
+
+// Built outside the template: emotion inlines the styles of a bare registered class name.
+const placeholderSelector = `.${placeholderStyles.placeholder}`;
 
 const cursorBlink = keyframes`
   to {
@@ -235,6 +244,176 @@ export const styles = createStaticStyles(({ css, cssVar }) => {
     }
   `;
 
+  /*
+   * Document layouts (every variant but chat). The root is a size container and
+   * its direct children (content, placeholder) take the panel values below 720px
+   * and the article values from 720px up. Host overrides arrive as --common-*.
+   */
+  const documentContainer = css`
+    container: ${DOCUMENT_CONTAINER_NAME} / inline-size;
+
+    > * {
+      --lobe-markdown-font-size: var(--common-font-size, 14px);
+      --lobe-markdown-line-height: var(--common-line-height, 1.75);
+      --lobe-markdown-paragraph-gap: 1.1429em;
+
+      font-size: var(--lobe-markdown-font-size);
+      line-height: var(--lobe-markdown-line-height);
+    }
+
+    @container ${DOCUMENT_CONTAINER_NAME} (min-width: ${DOCUMENT_ARTICLE_MIN_WIDTH}px) {
+      > * {
+        --lobe-markdown-font-size: var(--common-font-size, 16px);
+        --lobe-markdown-paragraph-gap: 1.25em;
+      }
+    }
+
+    ${placeholderSelector} {
+      letter-spacing: normal;
+    }
+  `;
+
+  // Panel heading scale (14px body: 24 / 20 / 17 / 14px), article values below.
+  const documentHeader = css`
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6 {
+      font-weight: 600;
+    }
+
+    h1 {
+      margin-block: calc(2.5714 * var(--lobe-markdown-font-size)) 0.5em;
+      font-size: 1.7143em;
+      font-weight: 700;
+      line-height: 1.35;
+      letter-spacing: -0.015em;
+    }
+
+    h2 {
+      margin-block: calc(2.5714 * var(--lobe-markdown-font-size)) 0.5em;
+      font-size: 1.4286em;
+      font-weight: 650;
+      line-height: 1.4;
+      letter-spacing: -0.01em;
+    }
+
+    h3 {
+      margin-block: calc(1.7143 * var(--lobe-markdown-font-size)) 0.3529em;
+      font-size: 1.2143em;
+      line-height: 1.45;
+    }
+
+    h4,
+    h5,
+    h6 {
+      margin-block: calc(1.4286 * var(--lobe-markdown-font-size)) 0.4286em;
+      font-size: 1em;
+      line-height: 1.5;
+    }
+
+    h6 {
+      color: ${cssVar.colorTextSecondary};
+    }
+
+    @container ${DOCUMENT_CONTAINER_NAME} (min-width: ${DOCUMENT_ARTICLE_MIN_WIDTH}px) {
+      h1 {
+        margin-block: calc(2.5 * var(--lobe-markdown-font-size)) 0.6em;
+        font-size: 1.875em;
+        line-height: 1.2667;
+      }
+
+      h2 {
+        margin-block: calc(2.2 * var(--lobe-markdown-font-size)) 0.5em;
+        font-size: 1.5em;
+        line-height: 1.3333;
+      }
+
+      h3 {
+        margin-block: calc(2 * var(--lobe-markdown-font-size)) 0.4em;
+        font-size: 1.25em;
+        line-height: 1.4;
+      }
+
+      h4 {
+        margin-block: calc(1.8 * var(--lobe-markdown-font-size)) 0.35em;
+        font-size: 1.0625em;
+        line-height: 1.5294;
+      }
+
+      h5 {
+        margin-block: calc(1.8 * var(--lobe-markdown-font-size)) 0.3em;
+        font-size: 1em;
+        line-height: 1.35;
+      }
+
+      h6 {
+        margin-block: calc(1.8 * var(--lobe-markdown-font-size)) 0.25em;
+        font-size: 0.875em;
+        line-height: 1.35;
+      }
+    }
+
+    & :is(h1, h2, h3, h4, h5, h6):first-child {
+      margin-block-start: 0;
+    }
+  `;
+
+  // Same rules as the end of `header`; chat keeps its own copy so its CSS is unchanged.
+  const documentHeadingFold = css`
+    [data-heading-hidden='true'] {
+      display: none !important;
+    }
+
+    [data-heading-folded='true']::after {
+      content: '…';
+      user-select: none;
+      margin-inline-start: 0.25em;
+      color: ${cssVar.colorTextQuaternary};
+    }
+  `;
+
+  const documentP = css`
+    p {
+      margin-block: var(--lobe-markdown-paragraph-gap);
+
+      &:first-child {
+        margin-block-start: 0;
+      }
+
+      &:last-child {
+        margin-block-end: 0;
+      }
+    }
+  `;
+
+  const documentBlockquote = css`
+    .editor_quote {
+      margin-block: var(--lobe-markdown-paragraph-gap);
+      margin-inline: 0;
+      padding-block: 0;
+      padding-inline: 1em 0;
+      border-inline-start: solid 2px ${cssVar.colorBorder};
+
+      color: ${cssVar.colorTextSecondary};
+    }
+  `;
+
+  /*
+   * The leading `& ` is needed: stylis attaches a selector that starts with `:` to the class itself.
+   * The block after a heading starts flush, so the heading's own (smaller)
+   * bottom margin sets the gap. :not(:first-child) lifts the specificity above
+   * plugin block rules such as .editor_listUnordered.<list> (a following
+   * sibling is never a first child, so it matches every block).
+   */
+  const documentAfterHeading = css`
+    & :is(h1, h2, h3, h4, h5, h6) + :not(:first-child) {
+      margin-block-start: 0;
+    }
+  `;
+
   const editorContent = css`
     flex: 1;
     min-height: 0;
@@ -244,6 +423,15 @@ export const styles = createStaticStyles(({ css, cssVar }) => {
   return {
     blockquote,
     code,
+    documentVariant: cx(
+      documentContainer,
+      documentHeader,
+      documentHeadingFold,
+      documentP,
+      documentBlockquote,
+      code,
+      documentAfterHeading,
+    ),
     editorContent,
     header,
     p,

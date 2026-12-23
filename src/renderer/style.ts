@@ -1,5 +1,9 @@
 import { cx } from '@lobehub/ui';
 
+import {
+  type EditorTypographyVariant,
+  getCommonCSSVariables,
+} from '@/plugins/common/react/cssVariables';
 import { styles as commonStyles } from '@/plugins/common/react/style';
 import { styles as imageStyles } from '@/plugins/image/react/style';
 import { styles as listStyles } from '@/plugins/list/react/style';
@@ -7,8 +11,12 @@ import { styles as mathStyles } from '@/plugins/math/react/style';
 import { styles as mentionStyles } from '@/plugins/mention/react/style';
 import { styles as tableStyles } from '@/plugins/table/react/style';
 
-export function getRendererClassName(className?: string) {
-  return cx(commonStyles.root, commonStyles.variant, className);
+export function getRendererClassName(className?: string, variant?: EditorTypographyVariant) {
+  return cx(
+    commonStyles.root,
+    variant === 'chat' ? commonStyles.variant : commonStyles.documentVariant,
+    className,
+  );
 }
 
 export function getListClassName(listType: string) {
@@ -40,13 +48,9 @@ export function getMentionClassName() {
   return cx('editor_mention', mentionStyles.mention);
 }
 
-export function getCSSVariables(variant?: 'default' | 'chat') {
-  const isChat = variant === 'chat';
+export function getCSSVariables(variant?: EditorTypographyVariant): Record<string, string> {
   return {
-    '--common-font-size': `${isChat ? 14 : 16}px`,
-    '--common-header-multiple': String(isChat ? 0.25 : 0.6),
-    '--common-line-height': String(isChat ? 1.4 : 1.6),
-    '--common-margin-multiple': String(isChat ? 1 : 2),
-    '--lobe-table-bleed': isChat ? '0px' : '14px',
+    ...getCommonCSSVariables(variant),
+    '--lobe-table-bleed': variant === 'chat' ? '0px' : '14px',
   };
 }
