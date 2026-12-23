@@ -370,8 +370,10 @@ export const styles = createStaticStyles(
       font-variant-numeric: tabular-nums;
       line-height: 1.6;
 
+      /* Header row: haklex weight and size; colour and fill come from the base rule. */
       tr:first-of-type > .editor_table_cell_header {
         font-size: 0.9286em;
+        font-weight: 600;
       }
     }
   `,
