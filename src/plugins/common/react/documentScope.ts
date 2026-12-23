@@ -32,3 +32,50 @@ export const inDocumentLayout = (selector = '&') =>
  * Adds no specificity.
  */
 export const OUTSIDE_NESTED_CHAT = `:is(:not(:where(${CHAT} *)), :where(${CHAT} ${DOCUMENT} *))`;
+
+/**
+ * Content root of a virtualized island. An island holds one top-level block, so it is always the
+ * first and last child there: `:first-child`, `:last-child` and sibling combinators cannot see
+ * the document order. The virtualized surface marks blocks instead with `data-document-first`,
+ * `data-document-last` and `data-after-heading`.
+ */
+export const ISLAND_CONTENT_SELECTOR = '[data-virtual-editor-content]';
+
+const islandAware = (
+  selector: string,
+  pseudo: string,
+  attribute: string,
+  prefix: string,
+  suffix: string,
+) =>
+  `${prefix}${selector}${pseudo}:not(${ISLAND_CONTENT_SELECTOR} > *)${suffix}, ${prefix}${ISLAND_CONTENT_SELECTOR} > ${selector}[${attribute}]${suffix}`;
+
+/** `selector:first-child` in document order, also inside virtualized islands. */
+export const documentFirstChild = (selector: string, prefix = '', suffix = '') =>
+  islandAware(selector, ':first-child', 'data-document-first', prefix, suffix);
+
+/** `selector:last-child` in document order, also inside virtualized islands. */
+export const documentLastChild = (selector: string, prefix = '', suffix = '') =>
+  islandAware(selector, ':last-child', 'data-document-last', prefix, suffix);
+
+const HEADINGS = ':is(h1, h2, h3, h4, h5, h6)';
+
+/**
+ * The block right after a heading, and that block's first child (a decorator's inner element, a
+ * list's first item), also inside virtualized islands. A heading after a heading is left out: it
+ * keeps a gap of its own (`headingAfterHeading`).
+ */
+export const afterHeading = (prefix = '', suffix = '') =>
+  [
+    `${prefix}${HEADINGS} + :not(:first-child, h1, h2, h3, h4, h5, h6)${suffix}`,
+    `${prefix}${HEADINGS} + * > :first-child${suffix}`,
+    `${prefix}${ISLAND_CONTENT_SELECTOR} > [data-after-heading]:not(${HEADINGS})${suffix}`,
+    `${prefix}${ISLAND_CONTENT_SELECTOR} > [data-after-heading] > :first-child${suffix}`,
+  ].join(', ');
+
+/** A heading right after another heading, also inside virtualized islands. */
+export const headingAfterHeading = (prefix = '', suffix = '') =>
+  [
+    `${prefix}${HEADINGS} + ${HEADINGS}${suffix}`,
+    `${prefix}${ISLAND_CONTENT_SELECTOR} > ${HEADINGS}[data-after-heading]${suffix}`,
+  ].join(', ');

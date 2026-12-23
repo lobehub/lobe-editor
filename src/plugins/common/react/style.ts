@@ -2,7 +2,13 @@ import { createStaticStyles, cx, keyframes } from '@lobehub/ui';
 
 import type { CommonPluginOptions } from '../plugin';
 import { DOCUMENT_CONTAINER_NAME, getDocumentTypographyCss } from './documentLayout';
-import { OUTSIDE_NESTED_CHAT as G } from './documentScope';
+import {
+  afterHeading,
+  documentFirstChild,
+  documentLastChild,
+  headingAfterHeading,
+  OUTSIDE_NESTED_CHAT as G,
+} from './documentScope';
 import { styles as placeholderStyles } from './Placeholder/style';
 
 // Built outside the template: emotion inlines the styles of a bare registered class name.
@@ -292,7 +298,7 @@ export const styles = createStaticStyles(({ css, cssVar }) => {
 
     ${getDocumentTypographyCss()}
 
-    & :is(h1, h2, h3, h4, h5, h6):first-child${G} {
+    ${documentFirstChild(':is(h1, h2, h3, h4, h5, h6)', '& ', G)} {
       margin-block-start: 0;
     }
   `;
@@ -314,14 +320,14 @@ export const styles = createStaticStyles(({ css, cssVar }) => {
   const documentP = css`
     p${G} {
       margin-block: var(--lobe-markdown-paragraph-gap);
+    }
 
-      &:first-child {
-        margin-block-start: 0;
-      }
+    ${documentFirstChild('p', '& ', G)} {
+      margin-block-start: 0;
+    }
 
-      &:last-child {
-        margin-block-end: 0;
-      }
+    ${documentLastChild('p', '& ', G)} {
+      margin-block-end: 0;
     }
   `;
 
@@ -347,20 +353,14 @@ export const styles = createStaticStyles(({ css, cssVar }) => {
    * stylis attaches a selector that starts with `:` to the class itself.
    */
   const documentAfterHeading = css`
-    &
-      :is(h1, h2, h3, h4, h5, h6)
-      + :not(:first-child, h1, h2, h3, h4, h5, h6)${G},
-      &
-      :is(h1, h2, h3, h4, h5, h6)
-      + *
-      > :first-child${G} {
+    ${afterHeading('& ', G)} {
       margin-block-start: 0;
     }
   `;
 
   /* A heading right after another keeps a reduced gap instead of starting flush. */
   const documentHeadingAfterHeading = css`
-    & :is(h1, h2, h3, h4, h5, h6) + :is(h1, h2, h3, h4, h5, h6)${G} {
+    ${headingAfterHeading('& ', G)} {
       margin-block-start: 0.9em;
     }
   `;

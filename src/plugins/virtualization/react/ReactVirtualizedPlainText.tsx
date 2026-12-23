@@ -16,6 +16,7 @@ import Editor, { EDITOR_THEME_KEY } from '@/editor-kernel';
 import { useLexicalComposerContext } from '@/editor-kernel/react/react-context';
 import { CommonPlugin } from '@/plugins/common/plugin';
 import { ReactEditorContent, ReactPlainText } from '@/plugins/common/react';
+import { getEditorRootProps } from '@/plugins/common/react/editorRoot';
 import { getMarkdownThemeStyles, styles as commonStyles } from '@/plugins/common/react/style';
 import { MarkdownPlugin } from '@/plugins/markdown/plugin';
 import type { IEditor, IEditorKernel } from '@/types';
@@ -102,22 +103,16 @@ const VirtualSurface = memo<ReactVirtualizedPlainTextProps & { onFallback: () =>
     variant,
   }) => {
     const [editor] = useLexicalComposerContext();
-    const isChat = variant === 'chat';
-    const {
-      fontSize = isChat ? 14 : 16,
-      headerMultiple = isChat ? 0.25 : 0.6,
-      lineHeight = isChat ? 1.4 : 1.6,
-      marginMultiple = isChat ? 1 : 2,
-      ...restTheme
-    } = theme;
-    const cssVariables = useMemo<Record<string, string>>(
-      () => ({
-        '--common-font-size': `${fontSize}px`,
-        '--common-header-multiple': String(headerMultiple),
-        '--common-line-height': String(lineHeight),
-        '--common-margin-multiple': String(marginMultiple),
-      }),
-      [fontSize, headerMultiple, marginMultiple, lineHeight],
+    const { fontSize, headerMultiple, lineHeight, marginMultiple, ...restTheme } = theme;
+    const rootProps = useMemo(
+      () =>
+        getEditorRootProps({
+          className,
+          style,
+          theme: { fontSize, headerMultiple, lineHeight, marginMultiple },
+          variant,
+        }),
+      [className, style, variant, fontSize, headerMultiple, marginMultiple, lineHeight],
     );
     const themeStyles = useMemo(() => getMarkdownThemeStyles(markdownOption), [markdownOption]);
     const initialDocumentRef = useRef({ content, documentOptions, type });
@@ -188,10 +183,7 @@ const VirtualSurface = memo<ReactVirtualizedPlainTextProps & { onFallback: () =>
     const controller = recycler && 'controller' in recycler ? recycler.controller : null;
     const locator = recycler && 'locator' in recycler ? recycler.locator : null;
     return (
-      <div
-        className={cx(commonStyles.root, commonStyles.variant, className)}
-        style={{ ...cssVariables, ...style }}
-      >
+      <div {...rootProps}>
         {recycler && 'error' in recycler && <p role="alert">{recycler.error}</p>}
         <div className={styles.content}>
           <div className={styles.canvas} data-virtual-editor="" ref={canvasRef}>

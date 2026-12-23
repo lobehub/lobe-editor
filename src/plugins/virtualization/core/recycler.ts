@@ -417,6 +417,11 @@ export class EditorRecycler {
         if (index < 0 || !element) return;
         element.toggleAttribute('data-document-first', index === 0);
         element.toggleAttribute('data-document-last', index === lastIndex);
+        // Sibling rules (the block after a heading starts flush) cannot see across islands.
+        element.toggleAttribute(
+          'data-after-heading',
+          this.rows[index - 1]?.data.type === 'heading',
+        );
         element.dataset.virtualBlockId = id;
         const rect = element.getBoundingClientRect();
         const next = elements[i + 1]?.getBoundingClientRect();
