@@ -33,6 +33,7 @@ import { relayDocumentServices } from './document-services';
 import { bindTags } from './island';
 import type { Slot } from './layout';
 import { IslandMerge } from './merge';
+import { mergeBlocks } from './merge-blocks';
 import { $fromBlockPoint, $toBlockPoint, type BlockPoint } from './points';
 import type { EditorRecycler, Island } from './recycler';
 import { $syncChildren } from './sync';
@@ -275,23 +276,39 @@ export class IslandEditing {
         clearTopLevelId(data);
       else used.add(id);
     }
+    // A document change the island has not bound yet (it arrived during an IME composition) is
+    // kept: the island's edit is merged onto the document's current rows, not written over them.
+    const current = host.islandData(island.ids);
+    const shown = JSON.stringify(children);
+    const send =
+      current === island.data || !island.data
+        ? children
+        : mergeBlocks(JSON.parse(island.data), children, JSON.parse(current));
     try {
-      host.document.replace(island.ids, children, String(slot.id), merge);
+      host.document.replace(island.ids, send, String(slot.id), merge);
     } catch {
       // The rows moved under the island (a concurrent change): show the document's rows again.
       island.generation = -1;
       host.publish();
       return;
     }
-    // Bring the ids the document editor minted (and any repair) back into the island.
+    // Bring the ids the document editor minted (and any repair, or a merged remote change) back
+    // into the island; while it composes, it keeps showing its own content until the end.
     const data = host.islandData(island.ids);
-    island.data = data;
-    if (data !== JSON.stringify(children)) {
-      const editor = island.kernel.getLexicalEditor();
-      editor?.update(() => void $syncChildren($getRoot(), JSON.parse(data)), {
-        tag: bindTags(editor),
-      });
+    const editor = island.kernel.getLexicalEditor();
+    if (data === shown || !editor) {
+      island.data = data;
+      return;
     }
+    if (editor.isComposing()) {
+      island.data = shown;
+      island.deferred = true;
+      return;
+    }
+    island.data = data;
+    editor.update(() => void $syncChildren($getRoot(), JSON.parse(data)), {
+      tag: bindTags(editor),
+    });
   }
 
   /** Copy the island's selection into the document editor (same blocks, same child paths). */

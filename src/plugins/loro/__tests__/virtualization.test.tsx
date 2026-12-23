@@ -225,4 +225,39 @@ describe('LoroPlugin on the virtualized surface', () => {
     expect(cursor!.selection!.caret.textContent).toBe('Bob');
     expect(ada.locator.container!.contains(cursor!.selection!.caret)).toBe(true);
   });
+
+  it("keeps a collaborator's edit to the block being composed with an IME", async () => {
+    const room = new MemoryRoom();
+    const ada = await mount(room, 1, 'Ada');
+    const bob = await mount(room, 2, 'Bob');
+    const island = ada.locator.editorOf('b1')!;
+    const composing = vi.spyOn(island, 'isComposing').mockReturnValue(true);
+    // Bob edits the start of the block while Ada composes at its end.
+    const other = bob.locator.editorOf('b1')!;
+    await act(() => {
+      other.getRootElement()!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      caret(other, 0);
+      other.update(
+        () => {
+          const selection = $getSelection();
+          if ($isRangeSelection(selection)) selection.insertText('Remote ');
+        },
+        { discrete: true },
+      );
+    });
+    await settle();
+    expect(textOf(ada.master, 1)).toBe('Remote Text 1');
+    // Composition steps update the island, which writes back.
+    await typeIn(island, 'n');
+    await settle();
+    expect(textOf(ada.master, 1)).toBe('Remote Text 1n');
+    composing.mockReturnValue(false);
+    await act(() => {
+      island.getRootElement()!.dispatchEvent(new CompositionEvent('compositionend'));
+    });
+    await settle();
+    expect(textOf(ada.master, 1)).toBe('Remote Text 1n');
+    expect(textOf(bob.master, 1)).toBe('Remote Text 1n');
+    expect(ada.locator.element('b1')?.textContent).toBe('Remote Text 1n');
+  });
 });

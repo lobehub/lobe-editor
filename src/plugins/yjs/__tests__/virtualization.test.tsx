@@ -162,4 +162,42 @@ describe('YjsPlugin on the virtualized surface', () => {
       bob.master.read(() => $getRoot().getChildrenSize()),
     );
   });
+
+  it("keeps a collaborator's edit to the block being composed with an IME", async () => {
+    const [docA, docB] = linkedDocs();
+    const ada = await mount(docA);
+    const bob = await mount(docB);
+    const island = ada.locator.editorOf('b1')!;
+    const composing = vi.spyOn(island, 'isComposing').mockReturnValue(true);
+    const other = bob.locator.editorOf('b1')!;
+    await act(() => {
+      other.getRootElement()!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      other.update(
+        () => {
+          const block = $getRoot().getFirstChild();
+          const node = $isElementNode(block) ? block.getFirstDescendant() : null;
+          if (!$isTextNode(node)) return;
+          const selection = $createRangeSelection();
+          selection.anchor.set(node.getKey(), 0, 'text');
+          selection.focus.set(node.getKey(), 0, 'text');
+          $setSelection(selection);
+          selection.insertText('Remote ');
+        },
+        { discrete: true },
+      );
+    });
+    await settle();
+    expect(textOf(ada.master, 1)).toBe('Remote Text 1');
+    await typeIn(island, 'n');
+    await settle();
+    expect(textOf(ada.master, 1)).toBe('Remote Text 1n');
+    composing.mockReturnValue(false);
+    await act(() => {
+      island.getRootElement()!.dispatchEvent(new CompositionEvent('compositionend'));
+    });
+    await settle();
+    expect(textOf(ada.master, 1)).toBe('Remote Text 1n');
+    expect(textOf(bob.master, 1)).toBe('Remote Text 1n');
+    expect(ada.locator.element('b1')?.textContent).toBe('Remote Text 1n');
+  });
 });

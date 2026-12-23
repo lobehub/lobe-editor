@@ -109,11 +109,15 @@ export function bindIsland(host: EditorRecycler, slot: Slot) {
     .filter((row): row is DocumentRow => !!row);
   if (!rows.length) return;
   const data = JSON.stringify(rows.map((row) => row.data));
-  if (!rebound && (island.source || data === island.data)) {
+  // The island's own write-back: its content is current, unless it holds back a document change
+  // until its IME composition ends (then island.data is what it shows, and the change binds later).
+  if (!rebound && island.source && !island.deferred) {
     island.source = false;
     island.data = data;
     return;
   }
+  island.source = false;
+  if (!rebound && data === island.data) return;
   if (!rebound && editor.isComposing()) {
     island.deferred = true;
     return;
