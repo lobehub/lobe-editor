@@ -61,10 +61,20 @@ function useMarks(
 export default () => {
   const editor = useEditor();
   const [standard] = useState(() => param('mode') === 'standard');
-  const content = useMemo(() => buildHeavyDocument(BLOCKS), []);
+  // `?doc=<url>`: a stored document (JSON) to open instead, for measurement scripts.
+  const [source] = useState(() => param('doc'));
+  const built = useMemo(() => (source ? null : buildHeavyDocument(BLOCKS)), [source]);
+  const [loaded, setLoaded] = useState<unknown>(null);
+  useEffect(() => {
+    if (!source) return;
+    void fetch(source)
+      .then((response) => response.json())
+      .then(setLoaded);
+  }, [source]);
+  const content = (built ?? loaded) as ReturnType<typeof buildHeavyDocument> | null;
   const legend = useMemo(
     () =>
-      [...blockTypes(content)]
+      [...(content ? blockTypes(content) : [])]
         .filter(([type]) => ['code', 'table', 'chart', 'list', 'mathBlock', 'image'].includes(type))
         .map(([type, count]) => `${type} ${count}`)
         .join(' · '),
@@ -127,21 +137,23 @@ export default () => {
           padding: '16px 16px 16px 40px',
         }}
       >
-        <ReactEditor editor={editor}>
-          {/* Before the slash menu, which adds its "+" button to BlockPlugin's block menu service. */}
-          <PageChrome editor={editor} virtualized={!standard} />
-          <HeavyPlugins />
-          {standard ? (
-            <>
-              <ReactPlainText>
-                <ReactEditorContent content={content} type="json" />
-              </ReactPlainText>
-              <ReactBlockLocatorPlugin />
-            </>
-          ) : (
-            <ReactVirtualizedPlainText content={content} editable scrollContainer={scrollRef} />
-          )}
-        </ReactEditor>
+        {content && (
+          <ReactEditor editor={editor}>
+            {/* Before the slash menu, which adds its "+" button to BlockPlugin's block menu service. */}
+            <PageChrome editor={editor} virtualized={!standard} />
+            <HeavyPlugins />
+            {standard ? (
+              <>
+                <ReactPlainText>
+                  <ReactEditorContent content={content} type="json" />
+                </ReactPlainText>
+                <ReactBlockLocatorPlugin />
+              </>
+            ) : (
+              <ReactVirtualizedPlainText content={content} editable scrollContainer={scrollRef} />
+            )}
+          </ReactEditor>
+        )}
       </div>
     </Flexbox>
   );
