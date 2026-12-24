@@ -24,6 +24,23 @@ import { $normalizeNodeIds, migrateSerializedNodeIds } from '@/plugins/common/no
 import { cursorNodeSerialized } from '../node/cursor';
 import { exportNodeToJSON } from '../utils';
 
+/**
+ * Bodies saved before CodeNode.importJSON stopped adding a cursor on every load hold one extra
+ * cursor per load at the start of each inline code. Adjacent cursors mark the same caret stop, so
+ * a run of them is cut to its first one (which keeps its node id).
+ */
+function collapseCursorRuns(children: SerializedLexicalNode[]): SerializedLexicalNode[] {
+  return children.filter(
+    (child, index) =>
+      !(
+        index > 0 &&
+        child.type === cursorNodeSerialized.type &&
+        children[index - 1].type === cursorNodeSerialized.type &&
+        (child as SerializedLexicalNode & { text?: string }).text === '\uFEFF'
+      ),
+  );
+}
+
 export default class JSONDataSource extends DataSource {
   read(editor: LexicalEditor, data: any, options: Record<string, unknown> = {}) {
     let inputData: SerializedEditorState<SerializedLexicalNode>;
@@ -60,6 +77,7 @@ export default class JSONDataSource extends DataSource {
       stripNodeIds(dataObj.root as unknown as Record<string, any>);
     } else migrateSerializedNodeIds(dataObj.root);
     const process = (node: SerializedElementNode) => {
+      if (node.type === 'codeInline') node.children = collapseCursorRuns(node.children);
       for (let i = 0; i < node.children.length; i++) {
         const child = node.children[i];
         if ('children' in child && Array.isArray(child.children)) {
