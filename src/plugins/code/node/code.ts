@@ -12,6 +12,7 @@ import {
   $createCursorNode,
   $isCursorNode,
   CardLikeElementNode,
+  CursorNode,
 } from '@/plugins/common/node/cursor';
 
 export type SerializedCodeNode = SerializedElementNode;
@@ -26,7 +27,14 @@ export class CodeNode extends CardLikeElementNode {
   }
 
   static importJSON(serializedNode: SerializedCodeNode): CodeNode {
-    return $createCodeNode().updateFromJSON(serializedNode);
+    // Lexical appends the serialized children after importJSON returns, and an inline code that
+    // was exported by the editor already has its leading cursor among them. Starting from
+    // $createCodeNode() added a second one on every load, so a stored body grew by one cursor per
+    // inline code each time it was opened and saved.
+    const node = $applyNodeReplacement(new CodeNode()).updateFromJSON(serializedNode);
+    const [first] = serializedNode.children ?? [];
+    if (first?.type !== CursorNode.getType()) node.append($createCursorNode());
+    return node;
   }
 
   createDOM(config: EditorConfig): HTMLElement {
