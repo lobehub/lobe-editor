@@ -2,6 +2,37 @@
 
 # Changelog
 
+### [Version&nbsp;7.4.2](https://github.com/lobehub/lobe-editor/compare/v7.4.1...v7.4.2)
+<sup>Released on **2026-12-24**</sup>
+
+
+#### 🐛 Bug Fixes
+
+- **code**: Stop inline code gaining a cursor node on every load.
+
+
+<br/>
+
+
+
+<details>
+<summary><kbd>Improvements and Fixes</kbd></summary>
+
+
+
+#### What's fixed
+
+* **code**: Stop inline code gaining a cursor node on every load, closes [#264](https://github.com/lobehub/lobe-editor/issues/264) ([759c454](https://github.com/lobehub/lobe-editor/commit/759c454))
+
+</details>
+
+
+<div align="right">
+
+[![](https://img.shields.io/badge/-BACK_TO_TOP-151515?style=flat-square)](#readme-top)
+
+</div>
+
 ### [Version&nbsp;7.4.1](https://github.com/lobehub/lobe-editor/compare/v7.4.0...v7.4.1)
 <sup>Released on **2026-12-19**</sup>
 
