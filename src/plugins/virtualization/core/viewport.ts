@@ -104,6 +104,16 @@ export function selectionRows(slots: Slot[], nodes: Node[]): [number, number] | 
   return [Math.min(...rows), Math.max(...rows)];
 }
 
+/**
+ * The element has a layout box. Without one (a `display: none` ancestor) every row measures zero:
+ * taken as real heights they mount more rows to fill the viewport, which measure zero too, and
+ * layout never settles.
+ */
+export function hasLayoutBox(element: HTMLElement) {
+  const rect = element.getBoundingClientRect();
+  return rect.width > 0 || rect.height > 0;
+}
+
 /** The scroll position that aligns row `index` with the viewport's start or centre; measured when mounted. */
 export function scrollTopForRow(host: EditorRecycler, index: number, block: 'start' | 'center') {
   const rect = host.mountedBlock(host.rows[index].id)?.element.getBoundingClientRect();

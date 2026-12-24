@@ -29,6 +29,7 @@ import {
   getCanvasTop,
   getScrollTop,
   getViewportHeight,
+  hasLayoutBox,
   mountOrderedSlot,
   resolveScrollContainer,
   scrollTopForRow,
@@ -396,7 +397,8 @@ export class EditorRecycler {
 
   private measure(sync = true) {
     this.frame = 0;
-    if (this.dead) return;
+    // Without a layout box (see hasLayoutBox) the ResizeObserver measures once it is shown.
+    if (this.dead || !hasLayoutBox(this.canvas)) return;
     const anchor = this.anchor();
     let changed = false;
     if (Math.abs(this.canvas.clientWidth - this.width) > 0.5) {
