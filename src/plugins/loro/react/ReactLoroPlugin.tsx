@@ -15,6 +15,7 @@ import { createPortal } from 'react-dom';
 import { useLexicalEditor } from '@/editor-kernel/react';
 import { useLexicalComposerContext } from '@/editor-kernel/react/react-context';
 import { ICodemirrorEditLockService } from '@/plugins/codemirror-block/service';
+import { getBlockLocator, watchBlockLocator } from '@/plugins/virtualization/locator/registry';
 
 import { LoroPlugin } from '../plugin';
 import type { LoroUserState } from '../plugin/awareness';
@@ -203,8 +204,16 @@ function LoroCursors({
 
   useLayoutEffect(() => {
     if (cursorsContainerRef?.current) return;
-    const rootElement = lexicalEditor.getRootElement();
-    setDefaultContainer(rootElement?.parentElement || rootElement || document.body);
+    const place = () => {
+      const rootElement = lexicalEditor.getRootElement();
+      // A virtualized document renders in islands inside the locator's container.
+      const virtual = getBlockLocator(lexicalEditor)?.virtual
+        ? getBlockLocator(lexicalEditor)!.container
+        : null;
+      setDefaultContainer(rootElement?.parentElement || rootElement || virtual || document.body);
+    };
+    place();
+    return watchBlockLocator(lexicalEditor, place);
   }, [cursorsContainerRef, lexicalEditor]);
 
   // Re-place carets on every frame, as the Yjs plugin does, so scrolling and reflow

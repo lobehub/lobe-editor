@@ -1,20 +1,20 @@
-import {
-  $getRoot,
-  $isElementNode,
-  CLEAR_HISTORY_COMMAND,
-  type LexicalEditor,
-  type LexicalNode,
-  type SerializedEditorState,
-} from 'lexical';
+import { $getRoot, type LexicalEditor } from 'lexical';
 import { flushSync } from 'react-dom';
 
-import { setEditorStateAsStored } from '@/editor-kernel/utils';
-import { $getNodeId } from '@/plugins/common/node/node-id';
 import type { IEditor } from '@/types';
 
 import type { EditorVirtualizationOptions } from '../types';
 import type { SerializedBlock } from '../utils/serialize';
 import { type DocumentRow, VirtualDocument } from './document';
+import { IslandEditing } from './editing';
+import {
+  applyIslandAnchors,
+  bindIsland,
+  type Island,
+  islandOf,
+  mountedBlockOf,
+  unbindIsland,
+} from './island';
 import {
   type BlockMetrics,
   estimateHeight,
@@ -29,39 +29,17 @@ import {
   getCanvasTop,
   getScrollTop,
   getViewportHeight,
+  hasLayoutBox,
   mountOrderedSlot,
   resolveScrollContainer,
+  scrollTopForRow,
+  selectionEnds,
+  selectionRows,
   setScrollTop,
 } from './viewport';
 
-/** Update tag of the island loads: listeners can tell a recycler bind from other updates. */
-export const VIRTUAL_BIND_TAG = 'virtual-bind';
-
-export interface Island {
-  /** JSON of the rows bound into the island, to skip a rebind to the same content. */
-  data: string;
-  generation: number;
-  /** The row ids the island renders, in order. Read-only islands hold one row. */
-  ids: string[];
-  /** The island editor: a lobe-editor Kernel with the document editor's plugins. */
-  kernel: IEditor;
-}
-
-/** An unbound island holds one empty paragraph: Lexical rejects an empty root. */
-const EMPTY_BLOCK: SerializedBlock = {
-  children: [],
-  direction: null,
-  format: '',
-  indent: 0,
-  textFormat: 0,
-  textStyle: '',
-  type: 'paragraph',
-  version: 1,
-};
-
-const rootJson = (children: SerializedBlock[]): SerializedEditorState => ({
-  root: { children, direction: null, format: '', indent: 0, type: 'root', version: 1 },
-});
+export type { Island } from './island';
+export { VIRTUAL_BIND_TAG, VIRTUAL_SELECTION_TAG } from './tags';
 
 /**
  * Renders a long read-only document by mounting only the top-level blocks near the viewport, each
@@ -80,7 +58,10 @@ export class EditorRecycler {
   heights: HeightIndex;
   /** Bumped on every published change of the mounted set or layout. */
   revision = 0;
-  private indices = new Map<string, number>();
+  /** Write-back, cross-block selection and keyboard navigation of editable islands. */
+  readonly editing: IslandEditing;
+  /** @internal Row index by row id. */
+  indices = new Map<string, number>();
   private listeners = new Set<() => void>();
   private observer: ResizeObserver;
   private frame = 0;
@@ -93,9 +74,12 @@ export class EditorRecycler {
     readonly master: LexicalEditor,
     readonly canvas: HTMLElement,
     readonly options: EditorVirtualizationOptions,
-    private readonly createIsland: () => IEditor,
+    /** @internal Makes an island kernel with the document editor's plugins. */
+    readonly createIsland: () => IEditor,
     /** The document-wide anchor slug of a heading, by nodeId (set as the heading element's id). */
-    private readonly anchorOf?: (nodeId: string) => string | null,
+    private readonly anchorSlug?: (nodeId: string) => string | null,
+    /** The document editor's kernel: islands relay its high commands (menus open on it). */
+    readonly masterKernel?: IEditor,
   ) {
     if (
       options.overscan !== undefined &&
@@ -107,6 +91,7 @@ export class EditorRecycler {
       this.pool.slots.find((slot) => slot.id === id)?.beforeRelease?.();
     });
     this.document = new VirtualDocument(master);
+    this.editing = new IslandEditing(this);
     this.indices = new Map(this.rows.map((row, index) => [row.id, index]));
     this.width = canvas.clientWidth;
     try {
@@ -117,7 +102,7 @@ export class EditorRecycler {
     }
     canvas.style.height = `${this.heights.total}px`;
     this.previousIds = this.rows.map((row) => row.id);
-    this.document.onChange = () => this.reconcileDocument();
+    this.document.onChange = (...change) => this.reconcileDocument(...change);
     this.observer = new ResizeObserver(() => this.queueMeasure());
     this.observer.observe(canvas);
     if (this.viewport instanceof HTMLElement) this.observer.observe(this.viewport);
@@ -161,9 +146,8 @@ export class EditorRecycler {
     return Math.max(24, height);
   }
 
-  private reconcileDocument() {
-    if (this.dead) return;
-    const anchor = this.anchor();
+  /** Heights, indices and metrics follow rows that moved, arrived or left. */
+  private reindex() {
     const previous = new Map(this.previousIds.map((id, index) => [id, this.heights.values[index]]));
     if (
       this.rows.length !== this.previousIds.length ||
@@ -172,14 +156,38 @@ export class EditorRecycler {
       this.heights = new HeightIndex(
         this.rows.map((row) => previous.get(row.id) ?? this.estimate(row.data)),
       );
-    const indices = new Map(this.rows.map((row, index) => [row.id, index]));
-    this.indices = indices;
-    for (const id of this.metrics.keys()) if (!indices.has(id)) this.metrics.delete(id);
-    // Islands follow their row by id; an island whose row is gone is dropped.
+    this.indices = new Map(this.rows.map((row, index) => [row.id, index]));
+    for (const id of this.metrics.keys()) if (!this.indices.has(id)) this.metrics.delete(id);
+    this.previousIds = this.rows.map((row) => row.id);
+  }
+
+  private reconcileDocument(source?: string, tags: Set<string> = new Set(), structural = true) {
+    if (this.dead) return;
+    const anchor = this.anchor();
+    // Only row content changed (the same rows, ids and order): heights, indices and ids stand.
+    if (structural) this.reindex();
+    const indices = this.indices;
+    const replaced = source && this.document.lastReplace?.source === source;
+    // Islands follow their rows by id; an island whose rows are all gone is dropped.
     this.pool.slots = this.pool.slots.filter((slot) => {
       const island = this.islands.get(slot.id);
       if (!island?.ids.length) return true;
-      const index = indices.get(island.ids[0]);
+      island.source = source === this.editing.tagOf(slot);
+      if (island.source && replaced) {
+        // The write-back left these blocks in place of the island's rows (ids may be new).
+        island.ids = this.document
+          .lastReplace!.keys.map((key) => this.document.idOfKey(key))
+          .filter((id): id is string => !!id);
+      } else {
+        const positions = island.ids.flatMap((id) => indices.get(id) ?? []);
+        island.ids =
+          positions.length > 1
+            ? this.rows
+                .slice(Math.min(...positions), Math.max(...positions) + 1)
+                .map((row) => row.id)
+            : positions.map((index) => this.rows[index].id);
+      }
+      const index = island.ids.length ? indices.get(island.ids[0]) : undefined;
       if (index !== undefined) {
         slot.index = index;
         slot.pool = this.rows[index].pool;
@@ -190,15 +198,16 @@ export class EditorRecycler {
       this.pool.disposed++;
       return false;
     });
-    this.previousIds = this.rows.map((row) => row.id);
     this.restore(anchor);
     this.refresh(false);
     // A changed row rebinds in its next commit, so always publish.
     this.publish();
     this.queueMeasure();
+    this.editing.afterDocumentChange(source, tags);
   }
 
-  private publish(sync = true) {
+  /** @internal */
+  publish(sync = true) {
     if (this.dead || !this.listeners.size) return;
     this.revision++;
     const notify = () => this.listeners.forEach((listener) => listener());
@@ -206,22 +215,20 @@ export class EditorRecycler {
     else notify();
   }
 
-  private onScroll = () => this.refresh();
+  private onScroll = () => {
+    this.refresh();
+    this.editing.dragTo();
+  };
+
+  /** The row under a viewport y coordinate, by measured and estimated heights. */
+  rowAt(clientY: number) {
+    const y = clientY - this.canvas.getBoundingClientRect().top - this.leadingMargin;
+    return this.heights.find(Math.max(0, y));
+  }
 
   /** The element of a block rendered by a mounted island, with that island's editor. */
   mountedBlock(id: string) {
-    for (const slot of this.pool.slots) {
-      const island = slot.active ? this.islands.get(slot.id) : undefined;
-      const position = island?.ids.indexOf(id) ?? -1;
-      const editor = island?.kernel.getLexicalEditor();
-      if (!editor || position < 0) continue;
-      const element = editor.getEditorState().read(() => {
-        const node = $getRoot().getChildAtIndex(position);
-        return node && editor.getElementByKey(node.getKey());
-      });
-      return element ? { editor, element } : null;
-    }
-    return null;
+    return mountedBlockOf(this, id);
   }
 
   /** Recompute which rows are wanted near the viewport and bind slots to them. */
@@ -233,8 +240,20 @@ export class EditorRecycler {
     const first = this.heights.find(Math.max(0, y - buffer));
     const last = this.heights.find(y + height + buffer);
     const pinned = new Set<number>();
-    const selection = this.selectionEnds();
+    const selection = selectionEnds(this.canvas);
+    // Rows an extended island renders after its first one are not bound to slots of their own.
+    const covered = new Set<number>();
+    const groupHeads: number[] = [];
     for (const slot of this.pool.slots) {
+      const island = this.islands.get(slot.id);
+      if (island && (slot.active || this.preserve.has(slot.id))) {
+        for (let i = 1; i < island.ids.length; i++) covered.add(slot.index + i);
+        if (island.ids.length > 1 && slot.index < first && slot.index + island.ids.length > first)
+          groupHeads.push(slot.index);
+        // An island composing text (IME) must not be parked or rebound mid-composition.
+        if (island.kernel.getLexicalEditor()?.isComposing() || this.editing.ownsSelection(slot))
+          pinned.add(slot.id);
+      }
       if (!slot.active || !slot.element) continue;
       // A focused block (a link, a code block's copy button) stays mounted while focused, and so
       // do the blocks holding the ends of a text selection: parking or rebinding them would move
@@ -245,9 +264,12 @@ export class EditorRecycler {
       )
         pinned.add(slot.id);
     }
-    const indices = Array.from({ length: last - first + 1 }, (_, i) => first + i);
+    const indices = [
+      ...groupHeads,
+      ...Array.from({ length: last - first + 1 }, (_, i) => first + i),
+    ].filter((i) => !covered.has(i));
     // The rows between the selection ends, up to the cap, so the selected text stays contiguous.
-    const between = selection ? this.selectionRows(selection.nodes) : null;
+    const between = selection ? selectionRows(this.pool.slots, selection.nodes) : null;
     if (between && between[1] - between[0] + 1 <= (this.options.selectionPinLimit ?? 200))
       for (let index = between[0]; index <= between[1]; index++)
         if (index < first || index > last) indices.push(index);
@@ -266,36 +288,18 @@ export class EditorRecycler {
     if (changed) this.publish(sync);
   }
 
-  /** The DOM nodes at the ends of a non-collapsed selection inside the canvas, or null. */
-  private selectionEnds() {
-    const selection = document.getSelection?.();
-    if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
-    const nodes = [selection.anchorNode, selection.focusNode].filter(
-      (node): node is Node => !!node && this.canvas.contains(node),
-    );
-    return nodes.length ? { nodes } : null;
-  }
-
-  /** The row indices of the selection ends, ordered, when both are in mounted islands. */
-  private selectionRows(nodes: Node[]): [number, number] | null {
-    const rows = nodes.flatMap((node) => {
-      const slot = this.pool.slots.find((item) => item.active && item.element?.contains(node));
-      return slot ? [slot.index] : [];
-    });
-    if (rows.length < 2) return null;
-    return [Math.min(...rows), Math.max(...rows)];
-  }
-
   private onSelectionChange = () => {
     // A selection that ended releases the blocks it pinned on the next refresh.
-    if (!this.selectionEnds() && this.pool.slots.some((slot) => slot.active)) this.refresh();
+    if (!selectionEnds(this.canvas) && this.pool.slots.some((slot) => slot.active)) this.refresh();
   };
 
-  private dropIsland(id: number) {
+  /** @internal */
+  dropIsland(id: number) {
     const island = this.islands.get(id);
     this.islands.delete(id);
     this.preserve.forget(id);
     if (!island) return;
+    island.release.splice(0).forEach((release) => release());
     try {
       island.kernel.destroy();
     } catch {
@@ -304,72 +308,36 @@ export class EditorRecycler {
   }
 
   island(slot: Slot): Island {
-    let island = this.islands.get(slot.id);
-    if (!island) {
-      island = { data: '', generation: -1, ids: [], kernel: this.createIsland() };
-      this.islands.set(slot.id, island);
-    }
-    return island;
+    return islandOf(this, slot);
   }
 
-  /** Load the slot's row into its island when the row or its content changed. */
+  /** Moves rows `ids` before row `toIndex` (`rows.length`: the end); false for a no-op. */
+  moveBlocks(ids: string[], toIndex: number) {
+    const before = this.rows[toIndex]?.id ?? null;
+    if (before && ids.includes(before)) return false;
+    const first = this.indices.get(ids[0]);
+    if (first === undefined || first === toIndex || first + ids.length === toIndex) return false;
+    return this.document.move(ids, before);
+  }
+
+  /** The rows' JSON an island renders, as `Island.data` stores it. */
+  islandData(ids: string[]) {
+    return JSON.stringify(ids.map((id) => this.rows[this.indices.get(id) ?? -1]?.data));
+  }
+
+  /** Load the slot's rows into its island (see `bindIsland`). */
   bind(slot: Slot) {
-    const island = this.island(slot);
-    const editor = island.kernel.getLexicalEditor();
-    const row = this.rows[slot.index];
-    if (!editor || !row) return;
-    const rebound = island.generation !== slot.generation;
-    const data = JSON.stringify([row.data]);
-    if (!rebound && data === island.data) return;
-    island.generation = slot.generation;
-    island.ids = [row.id];
-    island.data = data;
-    // Loaded as stored: no transform runs, so the island keeps the document's node ids as they are.
-    setEditorStateAsStored(editor, editor.parseEditorState(rootJson([row.data])), {
-      tag: VIRTUAL_BIND_TAG,
-    });
-    // A bind is not an edit: the island's undo stack would otherwise keep every state it showed.
-    editor.dispatchCommand(CLEAR_HISTORY_COMMAND, undefined);
-    this.queueMeasure();
+    bindIsland(this, slot);
   }
 
-  /**
-   * Heading ids from the document editor's slugs: islands do not compute anchors themselves, since
-   * one block cannot deduplicate slugs against the rest of the document.
-   */
-  private applyAnchors(slot: Slot) {
-    const anchorOf = this.anchorOf;
-    const editor = this.islands.get(slot.id)?.kernel.getLexicalEditor();
-    if (!anchorOf || !editor) return;
-    editor.getEditorState().read(() => {
-      const visit = (node: LexicalNode) => {
-        if (node.getType() === 'heading') {
-          const element = editor.getElementByKey(node.getKey());
-          const id = $getNodeId(node);
-          const slug = id ? anchorOf(id) : null;
-          if (element && slug && element.id !== slug) element.id = slug;
-          else if (element && !slug && element.id) element.removeAttribute('id');
-          return;
-        }
-        if ($isElementNode(node)) node.getChildren().forEach(visit);
-      };
-      visit($getRoot());
-    });
+  /** @internal The document-wide anchor slug of a heading, by nodeId. */
+  get anchorOf() {
+    return this.anchorSlug;
   }
 
   /** Empty an island that left the viewport and is not preserved, so it holds no decorators. */
   unbind(slot: Slot) {
-    const island = this.islands.get(slot.id);
-    const editor = island?.kernel.getLexicalEditor();
-    island && (island.generation = -1);
-    if (!island || !editor || !island.ids.length) return;
-    island.ids = [];
-    island.data = '';
-    setEditorStateAsStored(editor, editor.parseEditorState(rootJson([EMPTY_BLOCK])), {
-      tag: VIRTUAL_BIND_TAG,
-    });
-    // A bind is not an edit: the island's undo stack would otherwise keep every state it showed.
-    editor.dispatchCommand(CLEAR_HISTORY_COMMAND, undefined);
+    unbindIsland(this, slot);
   }
 
   attach(slot: Slot, element: HTMLElement | null) {
@@ -382,8 +350,8 @@ export class EditorRecycler {
   commitSlot(slot: Slot, host: HTMLElement, mounted: boolean, onRelease?: () => void) {
     mountOrderedSlot(this.preserve, this.pool.slots, slot, this.canvas, host);
     if (mounted) {
-      this.bind(slot);
-      this.applyAnchors(slot);
+      bindIsland(this, slot);
+      applyIslandAnchors(this, slot);
     } else this.unbind(slot);
     slot.beforeRelease = onRelease;
   }
@@ -407,7 +375,8 @@ export class EditorRecycler {
     if (index >= 0)
       setScrollTop(this.viewport, this.canvasTop() + this.blockOffset(index) + anchor.offset);
   }
-  private queueMeasure() {
+  /** @internal */
+  queueMeasure() {
     if (!this.dead && !this.frame) this.frame = requestAnimationFrame(() => this.measure());
   }
   /** translateY of a slot: its row's offset minus the island's own leading margin. */
@@ -428,7 +397,8 @@ export class EditorRecycler {
 
   private measure(sync = true) {
     this.frame = 0;
-    if (this.dead) return;
+    // Without a layout box (see hasLayoutBox) the ResizeObserver measures once it is shown.
+    if (this.dead || !hasLayoutBox(this.canvas)) return;
     const anchor = this.anchor();
     let changed = false;
     if (Math.abs(this.canvas.clientWidth - this.width) > 0.5) {
@@ -503,15 +473,7 @@ export class EditorRecycler {
 
   /** The scroll position that aligns a block with the viewport's start or centre; measured when mounted. */
   scrollTopFor(index: number, block: 'start' | 'center' = 'start') {
-    const rect = this.mountedBlock(this.rows[index].id)?.element.getBoundingClientRect();
-    const top =
-      this.canvasTop() +
-      (rect ? rect.top - this.canvas.getBoundingClientRect().top : this.blockOffset(index));
-    const height = rect?.height ?? this.heights.values[index];
-    return Math.max(
-      0,
-      block === 'center' ? top - (getViewportHeight(this.viewport) - height) / 2 : top,
-    );
+    return scrollTopForRow(this, index, block);
   }
 
   scrollTo(index: number, block: 'start' | 'center' = 'start', behavior?: ScrollBehavior) {
@@ -524,6 +486,7 @@ export class EditorRecycler {
 
   dispose() {
     this.dead = true;
+    this.editing.dispose();
     this.document.dispose();
     this.observer.disconnect();
     cancelAnimationFrame(this.frame);

@@ -1,6 +1,6 @@
 import { $isTableNode } from '@lexical/table';
-import type { ElementNode, LexicalEditor, LexicalNode } from 'lexical';
-import { $nodesOfType, HISTORIC_TAG } from 'lexical';
+import type { EditorState, ElementNode, LexicalEditor, LexicalNode } from 'lexical';
+import { $getEditor, $nodesOfType, HISTORIC_TAG, RootNode } from 'lexical';
 
 import { KernelPlugin } from '@/editor-kernel/plugin';
 import { registerNodeIdentityPolicy } from '@/plugins/common/node/node-identity-policy';
@@ -102,29 +102,52 @@ export const LitexmlPlugin: IEditorPluginConstructor<LitexmlPluginOptions> = cla
     );
 
     // 补充逻辑：初始化加载/重置 State 时，NodeTransform 不会触发。需要用 UpdateListener 扫一遍存量节点。
+    // A state is known clean when it came from a clean one through an update whose transforms ran
+    // (the DiffNode transform then saw every DiffNode that changed) or that changed no node: only
+    // the other states (a loaded or replaced document) are scanned.
+    const clean = new WeakSet<EditorState>();
+    const transformed = new WeakSet<EditorState>();
     this.register(
-      editor.registerUpdateListener(({ editorState, prevEditorState, tags }) => {
-        if (editorState === prevEditorState) return;
-        if (tags.has(HISTORIC_TAG)) return;
-
-        let shouldNormalize = false;
-        editorState.read(() => {
-          shouldNormalize = $nodesOfType(DiffNode).some(
-            (node) => node.diffType === 'modify' && node.getChildrenSize() === 1,
-          );
-        });
-
-        if (!shouldNormalize) return;
-
-        editor.update(() => {
-          const diffNodes = $nodesOfType(DiffNode);
-          for (const node of diffNodes) {
-            if (node.diffType === 'modify' && node.getChildrenSize() === 1) {
-              node.setDiffType('remove');
-            }
-          }
-        });
+      editor.registerNodeTransform(RootNode, () => {
+        const active = $getEditor();
+        // FULL_RECONCILE: setEditorState, whose nodes the transforms did not visit.
+        if (active._pendingEditorState && active._dirtyType !== 2)
+          transformed.add(active._pendingEditorState);
       }),
+    );
+    this.register(
+      editor.registerUpdateListener(
+        ({ dirtyElements, dirtyLeaves, editorState, prevEditorState, tags }) => {
+          if (editorState === prevEditorState) return;
+          if (tags.has(HISTORIC_TAG)) return;
+          const unchanged = dirtyElements.size === 0 && dirtyLeaves.size === 0;
+          if (clean.has(prevEditorState) && (unchanged || transformed.has(editorState))) {
+            clean.add(editorState);
+            return;
+          }
+
+          let shouldNormalize = false;
+          editorState.read(() => {
+            shouldNormalize = $nodesOfType(DiffNode).some(
+              (node) => node.diffType === 'modify' && node.getChildrenSize() === 1,
+            );
+          });
+
+          if (!shouldNormalize) {
+            clean.add(editorState);
+            return;
+          }
+
+          editor.update(() => {
+            const diffNodes = $nodesOfType(DiffNode);
+            for (const node of diffNodes) {
+              if (node.diffType === 'modify' && node.getChildrenSize() === 1) {
+                node.setDiffType('remove');
+              }
+            }
+          });
+        },
+      ),
     );
 
     this.registerLiteXml();

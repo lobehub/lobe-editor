@@ -1,5 +1,5 @@
 import { mergeRegister } from '@lexical/utils';
-import type { LexicalEditor } from 'lexical';
+import type { LexicalEditor, LexicalNode, NodeKey } from 'lexical';
 import {
   $getNodeByKey,
   $getRoot,
@@ -17,7 +17,7 @@ import {
   FOOTNOTE_LABEL_SELECTOR,
   FootnoteDefinitionNode,
 } from '../node/FootnoteDefinitionNode';
-import { FootnoteNode } from '../node/FootnoteNode';
+import { $isFootnoteNode, FootnoteNode } from '../node/FootnoteNode';
 import { $isFootnoteSectionNode, FootnoteSectionNode } from '../node/FootnoteSectionNode';
 import type { FootnoteService } from '../service';
 import { $collectFootnotes, type FootnoteState, getDefinitionOrder } from '../utils';
@@ -71,11 +71,17 @@ export function $normalizeFootnotes(): void {
   });
 }
 
-function applyFootnoteDom(editor: LexicalEditor, state: FootnoteState, unusedLabel: string) {
+/** Labels definitions with the service's numbers: the document's, when the service follows one. */
+function applyFootnoteDom(
+  editor: LexicalEditor,
+  state: FootnoteState,
+  numbers: Record<string, number>,
+  unusedLabel: string,
+) {
   for (const [identifier, { key }] of state.definitions) {
     const element = editor.getElementByKey(key);
     if (!element) continue;
-    const number = state.numbers.get(identifier);
+    const number = numbers[identifier];
     const label = element.querySelector<HTMLElement>(FOOTNOTE_LABEL_SELECTOR);
     if (label) {
       label.textContent = number ? `${number}.` : '';
@@ -90,6 +96,31 @@ function applyFootnoteDom(editor: LexicalEditor, state: FootnoteState, unusedLab
   }
 }
 
+const isFootnoteType = (node: LexicalNode) =>
+  $isFootnoteNode(node) || $isFootnoteDefinitionNode(node) || $isFootnoteSectionNode(node);
+
+/**
+ * Whether an update can have changed the footnotes, for an editor without a root element (Lexical
+ * reports no mutations for it): a dirty node is or sits in a footnote node, a footnote node known
+ * from the last collection is gone, or references are no longer in the order they were numbered
+ * in. The cost is in the dirty nodes and the footnotes, not in the document.
+ */
+function $footnotesMayHaveChanged(dirtyKeys: Iterable<NodeKey>, known: FootnoteState | null) {
+  for (const key of dirtyKeys) {
+    for (let node = $getNodeByKey(key); node; node = node.getParent())
+      if (isFootnoteType(node)) return true;
+  }
+  if (!known) return true;
+  const keys = [
+    ...[...known.references.values()].flat(),
+    ...[...known.definitions.values()].map(({ key }) => key),
+    ...known.sections,
+  ];
+  if (keys.some((key) => !$getNodeByKey(key)?.isAttached())) return true;
+  const firsts = [...known.references.values()].map((list) => $getNodeByKey(list[0])!);
+  return firsts.some((node, i) => i > 0 && !firsts[i - 1].isBefore(node));
+}
+
 export function registerFootnoteSync(
   editor: LexicalEditor,
   service: FootnoteService,
@@ -97,6 +128,11 @@ export function registerFootnoteSync(
 ) {
   let dirty = true;
   let hasFootnotes = false;
+  let latest: FootnoteState | null = null;
+  const paint = () => {
+    if (latest && editor.getRootElement())
+      applyFootnoteDom(editor, latest, service.getSnapshot().numbers, getUnusedLabel());
+  };
   const markDirty = () => {
     dirty = true;
   };
@@ -113,6 +149,8 @@ export function registerFootnoteSync(
   };
 
   return mergeRegister(
+    // A followed service renumbers without a change in this editor.
+    service.subscribe(paint),
     editor.registerMutationListener(FootnoteNode, markDirty),
     editor.registerMutationListener(FootnoteDefinitionNode, markDirty),
     editor.registerMutationListener(FootnoteSectionNode, markDirty),
@@ -122,7 +160,16 @@ export function registerFootnoteSync(
     }),
     editor.registerUpdateListener(({ editorState, dirtyElements, dirtyLeaves, tags }) => {
       const changed = dirtyElements.size > 0 || dirtyLeaves.size > 0;
-      if (!dirty && !(hasFootnotes && changed)) return;
+      // Lexical reports mutations only for an editor with a root element; one without (the
+      // document editor of a virtualized page) checks what the update touched. A whole new state
+      // (an undo, a load) dirties only the root.
+      if (!dirty && changed && editor.getRootElement() === null) {
+        const keys = [...dirtyElements.keys(), ...dirtyLeaves];
+        dirty =
+          (keys.length === 1 && keys[0] === 'root') ||
+          editorState.read(() => $footnotesMayHaveChanged(keys, latest));
+      } else if (!dirty && hasFootnotes && changed) dirty = true;
+      if (!dirty) return;
       dirty = false;
 
       const { normalize, state } = editorState.read(() => {
@@ -130,11 +177,14 @@ export function registerFootnoteSync(
         return { normalize: $needsNormalization(state), state };
       });
       hasFootnotes = state.references.size > 0 || state.definitions.size > 0;
+      latest = state;
       service.update(state);
-      if (editor.getRootElement()) applyFootnoteDom(editor, state, getUnusedLabel());
+      paint();
 
+      // Definition order is the document's: an editor holding part of it leaves it alone.
       if (
         normalize &&
+        !service.following &&
         editor.isEditable() &&
         !tags.has(COLLABORATION_TAG) &&
         !tags.has(HISTORIC_TAG)

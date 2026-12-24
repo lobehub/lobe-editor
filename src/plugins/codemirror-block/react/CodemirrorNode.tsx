@@ -45,6 +45,9 @@ const ReactCodemirrorNode: FC<ReactCodemirrorNodeProps> = ({ node, className, ed
   const [expand, setExpand] = useState<boolean>(true);
   const [preview, setPreview] = useState<boolean>(false);
   const [code, setCode] = useState<string>(node.code);
+  /** The code this view last wrote to the node, to tell its own echo from a change made elsewhere. */
+  const writtenCodeRef = useRef(node.code);
+  const focusedRef = useRef(false);
   const { acquireLock, isLockedByRemote, lockOwnerName, releaseLock } = useCodemirrorEditLock(
     node.getKey(),
     'CodeMirror block',
@@ -300,12 +303,14 @@ const ReactCodemirrorNode: FC<ReactCodemirrorNodeProps> = ({ node, className, ed
           debounce(() => {
             const currentValue = instance.getValue();
             // 更新代码内容
+            writtenCodeRef.current = currentValue;
             editor.update(() => {
               node.setCode(currentValue);
             });
           }),
         );
         instance.on('focus', () => {
+          focusedRef.current = true;
           if (!acquireEditLock()) {
             instanceRef.current?.blur();
             clearSelection();
@@ -325,7 +330,10 @@ const ReactCodemirrorNode: FC<ReactCodemirrorNodeProps> = ({ node, className, ed
             setSelected(true);
           }
         });
-        instance.on('blur', scheduleReleaseEditLock);
+        instance.on('blur', () => {
+          focusedRef.current = false;
+          scheduleReleaseEditLock();
+        });
 
         instanceRef.current = instance;
         if (isSelected && acquireEditLock()) {
@@ -371,6 +379,16 @@ const ReactCodemirrorNode: FC<ReactCodemirrorNodeProps> = ({ node, className, ed
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
   }, [releaseEditLock]);
+
+  // A change made elsewhere (a collaborator, undo in the document editor) updates the node in
+  // place; show it unless this view is being edited (the edit lock keeps others out meanwhile).
+  const nodeCode = node.code;
+  useEffect(() => {
+    const instance = instanceRef.current;
+    if (!instance || focusedRef.current || nodeCode === writtenCodeRef.current) return;
+    writtenCodeRef.current = nodeCode;
+    if (instance.getValue() !== nodeCode) instance.setValue(nodeCode);
+  }, [nodeCode]);
 
   useEffect(() => {
     instanceRef.current?.setOption('readOnly', isLockedByRemote);

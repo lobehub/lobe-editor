@@ -1,4 +1,10 @@
-import { $createHeadingNode, HeadingNode, registerRichText } from '@lexical/rich-text';
+import {
+  $createHeadingNode,
+  $createQuoteNode,
+  HeadingNode,
+  QuoteNode,
+  registerRichText,
+} from '@lexical/rich-text';
 import {
   $createParagraphNode,
   $createTextNode,
@@ -7,8 +13,9 @@ import {
   type ElementNode,
   type LexicalEditor,
   type NodeKey,
+  type TextNode,
 } from 'lexical';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { claimHeadingSlug } from '@/utils/heading-slug';
 
@@ -48,7 +55,10 @@ describe('HeadingService', () => {
       .filter((index) => element(index).getAttribute(HEADING_HIDDEN_ATTRIBUTE) === 'true');
 
   beforeEach(() => {
-    editor = createEditor({ nodes: [HeadingNode], onError: (error) => Promise.reject(error) });
+    editor = createEditor({
+      nodes: [HeadingNode, QuoteNode],
+      onError: (error) => Promise.reject(error),
+    });
     root = document.createElement('div');
     root.contentEditable = 'true';
     document.body.append(root);
@@ -188,6 +198,58 @@ describe('HeadingService', () => {
     service.toggleFolded(keys[0]);
 
     expect(calls).toBe(2);
+  });
+  it('does not walk the headings for an edit outside them', () => {
+    setBlocks([
+      ['h1', 'Intro'],
+      ['p', 'text'],
+      ['h2', 'Usage'],
+    ]);
+    const read = vi.spyOn(HeadingNode.prototype, 'getTextContent');
+    editor.update(
+      () => {
+        const paragraph = $getRoot().getChildAtIndex(1) as ElementNode;
+        (paragraph.getFirstChildOrThrow() as TextNode).setTextContent('text more');
+      },
+      { discrete: true },
+    );
+    expect(read).not.toHaveBeenCalled();
+    read.mockRestore();
+    expect(element(0).id).toBe('intro');
+    expect(element(2).id).toBe('usage');
+  });
+
+  it('renumbers headings inside a block that moves', () => {
+    setBlocks([['h1', 'Intro']]);
+    let nestedKey = '';
+    let quoteKey = '';
+    editor.update(
+      () => {
+        const quote = $createQuoteNode();
+        const nested = $createHeadingNode('h2');
+        nested.append($createTextNode('Intro'));
+        quote.append(nested);
+        $getRoot().append(quote);
+        nestedKey = nested.getKey();
+        quoteKey = quote.getKey();
+      },
+      { discrete: true },
+    );
+    expect(element(0).id).toBe('intro');
+    expect(editor.getElementByKey(nestedKey)!.id).toBe('intro-1');
+    // Only the quote moves: the heading inside it is not touched.
+    editor.update(
+      () => {
+        const quote = $getRoot().getLastChildOrThrow();
+        $getRoot().getFirstChildOrThrow().insertBefore(quote);
+      },
+      { discrete: true },
+    );
+    expect(editor.getEditorState().read(() => $getRoot().getFirstChildOrThrow().getKey())).toBe(
+      quoteKey,
+    );
+    expect(editor.getElementByKey(nestedKey)!.id).toBe('intro');
+    expect(element(0).id).toBe('intro-1');
   });
 });
 

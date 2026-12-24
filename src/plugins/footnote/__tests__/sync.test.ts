@@ -120,3 +120,41 @@ describe('footnote sync in a mounted editor', () => {
     expect(sectionIds(editor)).toEqual(['kept']);
   });
 });
+
+describe('footnote sync in an editor without a root element', () => {
+  // A virtualized page's document editor has no DOM: Lexical reports no mutations for it.
+  it('renumbers after the footnotes are removed and brought back (undo)', async () => {
+    const editor = Editor.createEditor();
+    editor.registerPlugins([MarkdownPlugin, CommonPlugin, FootnotePlugin]);
+    editor.initNodeEditor();
+    const lexical = editor.getLexicalEditor()!;
+    const numbers = () => editor.requireService(IFootnoteService)!.getSnapshot().numbers;
+    lexical.update(
+      () => {
+        $getRoot()
+          .clear()
+          .append(
+            $createParagraphNode().append($createTextNode('a'), $createFootnoteNode('x')),
+            $createFootnoteSectionNode().append(
+              $createFootnoteDefinitionNode('x').append($createTextNode('Ex')),
+            ),
+          );
+      },
+      { discrete: true },
+    );
+    await flush();
+    expect(numbers()).toEqual({ x: 1 });
+    const before = lexical.getEditorState();
+
+    lexical.update(() => void $getRoot().clear().append($createParagraphNode()), {
+      discrete: true,
+    });
+    await flush();
+    expect(numbers()).toEqual({});
+
+    lexical.setEditorState(before, { tag: 'historic' });
+    await flush();
+    expect(numbers()).toEqual({ x: 1 });
+    editor.destroy();
+  });
+});

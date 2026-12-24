@@ -64,10 +64,12 @@ function islandFactory(master: IEditor) {
 function Contents({
   className,
   controller,
+  editable,
   locator,
 }: {
   className: string;
   controller: EditorRecycler;
+  editable: boolean;
   locator: RecyclerBlockLocator;
 }) {
   const [, forceUpdate] = useReducer((version: number) => version + 1, 0);
@@ -80,7 +82,13 @@ function Contents({
   return (
     <>
       {controller.pool.slots.map((slot) => (
-        <IslandSlot className={className} controller={controller} key={slot.id} slot={slot} />
+        <IslandSlot
+          className={className}
+          controller={controller}
+          editable={editable}
+          key={slot.id}
+          slot={slot}
+        />
       ))}
     </>
   );
@@ -92,11 +100,13 @@ const VirtualSurface = memo<ReactVirtualizedPlainTextProps & { onFallback: () =>
     className,
     content,
     documentOptions = DEFAULT_DOCUMENT_OPTIONS,
+    editable = false,
     estimateBlockHeight,
     markdownOption = true,
     overscan,
     preserveCapacity,
     scrollContainer,
+    selectionMergeLimit,
     selectionPinLimit,
     style,
     theme = {},
@@ -132,13 +142,23 @@ const VirtualSurface = memo<ReactVirtualizedPlainTextProps & { onFallback: () =>
 
     const options = useMemo<EditorVirtualizationOptions>(
       () => ({
+        editable,
         estimateBlockHeight,
         overscan,
         preserveCapacity,
         scrollContainer,
+        selectionMergeLimit,
         selectionPinLimit,
       }),
-      [estimateBlockHeight, overscan, preserveCapacity, scrollContainer, selectionPinLimit],
+      [
+        editable,
+        estimateBlockHeight,
+        overscan,
+        preserveCapacity,
+        scrollContainer,
+        selectionMergeLimit,
+        selectionPinLimit,
+      ],
     );
     const canvasRef = useRef<HTMLDivElement>(null);
     const anchors = useMemo(() => createHeadingAnchors(editor), [editor]);
@@ -171,6 +191,7 @@ const VirtualSurface = memo<ReactVirtualizedPlainTextProps & { onFallback: () =>
           options,
           islandFactory(editor),
           anchors.anchorOf,
+          editor,
         );
       } catch (reason) {
         setRecycler({ error: String(reason) });
@@ -209,6 +230,7 @@ const VirtualSurface = memo<ReactVirtualizedPlainTextProps & { onFallback: () =>
               <Contents
                 className={cx(commonStyles.editorContent, styles.island)}
                 controller={controller}
+                editable={editable}
                 locator={locator}
               />
             )}
