@@ -31,6 +31,7 @@ import {
   getViewportHeight,
   mountOrderedSlot,
   resolveScrollContainer,
+  scrollTopForRow,
   selectionEnds,
   selectionRows,
   setScrollTop,
@@ -100,7 +101,7 @@ export class EditorRecycler {
     }
     canvas.style.height = `${this.heights.total}px`;
     this.previousIds = this.rows.map((row) => row.id);
-    this.document.onChange = (source, tags) => this.reconcileDocument(source, tags);
+    this.document.onChange = (...change) => this.reconcileDocument(...change);
     this.observer = new ResizeObserver(() => this.queueMeasure());
     this.observer.observe(canvas);
     if (this.viewport instanceof HTMLElement) this.observer.observe(this.viewport);
@@ -144,9 +145,8 @@ export class EditorRecycler {
     return Math.max(24, height);
   }
 
-  private reconcileDocument(source?: string, tags: Set<string> = new Set()) {
-    if (this.dead) return;
-    const anchor = this.anchor();
+  /** Heights, indices and metrics follow rows that moved, arrived or left. */
+  private reindex() {
     const previous = new Map(this.previousIds.map((id, index) => [id, this.heights.values[index]]));
     if (
       this.rows.length !== this.previousIds.length ||
@@ -155,20 +155,27 @@ export class EditorRecycler {
       this.heights = new HeightIndex(
         this.rows.map((row) => previous.get(row.id) ?? this.estimate(row.data)),
       );
-    const indices = new Map(this.rows.map((row, index) => [row.id, index]));
-    this.indices = indices;
-    for (const id of this.metrics.keys()) if (!indices.has(id)) this.metrics.delete(id);
+    this.indices = new Map(this.rows.map((row, index) => [row.id, index]));
+    for (const id of this.metrics.keys()) if (!this.indices.has(id)) this.metrics.delete(id);
+    this.previousIds = this.rows.map((row) => row.id);
+  }
+
+  private reconcileDocument(source?: string, tags: Set<string> = new Set(), structural = true) {
+    if (this.dead) return;
+    const anchor = this.anchor();
+    // Only row content changed (the same rows, ids and order): heights, indices and ids stand.
+    if (structural) this.reindex();
+    const indices = this.indices;
     const replaced = source && this.document.lastReplace?.source === source;
-    const byKey = replaced ? new Map(this.rows.map((row) => [row.key, row.id])) : null;
     // Islands follow their rows by id; an island whose rows are all gone is dropped.
     this.pool.slots = this.pool.slots.filter((slot) => {
       const island = this.islands.get(slot.id);
       if (!island?.ids.length) return true;
       island.source = source === this.editing.tagOf(slot);
-      if (island.source && byKey) {
+      if (island.source && replaced) {
         // The write-back left these blocks in place of the island's rows (ids may be new).
         island.ids = this.document
-          .lastReplace!.keys.map((key) => byKey.get(key))
+          .lastReplace!.keys.map((key) => this.document.idOfKey(key))
           .filter((id): id is string => !!id);
       } else {
         const positions = island.ids.flatMap((id) => indices.get(id) ?? []);
@@ -190,7 +197,6 @@ export class EditorRecycler {
       this.pool.disposed++;
       return false;
     });
-    this.previousIds = this.rows.map((row) => row.id);
     this.restore(anchor);
     this.refresh(false);
     // A changed row rebinds in its next commit, so always publish.
@@ -465,15 +471,7 @@ export class EditorRecycler {
 
   /** The scroll position that aligns a block with the viewport's start or centre; measured when mounted. */
   scrollTopFor(index: number, block: 'start' | 'center' = 'start') {
-    const rect = this.mountedBlock(this.rows[index].id)?.element.getBoundingClientRect();
-    const top =
-      this.canvasTop() +
-      (rect ? rect.top - this.canvas.getBoundingClientRect().top : this.blockOffset(index));
-    const height = rect?.height ?? this.heights.values[index];
-    return Math.max(
-      0,
-      block === 'center' ? top - (getViewportHeight(this.viewport) - height) / 2 : top,
-    );
+    return scrollTopForRow(this, index, block);
   }
 
   scrollTo(index: number, block: 'start' | 'center' = 'start', behavior?: ScrollBehavior) {

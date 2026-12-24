@@ -1,6 +1,7 @@
 import type { EditorVirtualizationOptions } from '../types';
 import type { HeightIndex, Slot } from './layout';
 import type { PreserveNodeManager } from './preserve';
+import type { EditorRecycler } from './recycler';
 
 export function resolveScrollContainer(
   canvas: HTMLElement,
@@ -101,4 +102,17 @@ export function selectionRows(slots: Slot[], nodes: Node[]): [number, number] | 
   });
   if (rows.length < 2) return null;
   return [Math.min(...rows), Math.max(...rows)];
+}
+
+/** The scroll position that aligns row `index` with the viewport's start or centre; measured when mounted. */
+export function scrollTopForRow(host: EditorRecycler, index: number, block: 'start' | 'center') {
+  const rect = host.mountedBlock(host.rows[index].id)?.element.getBoundingClientRect();
+  const top =
+    getCanvasTop(host.canvas, host.viewport) +
+    (rect ? rect.top - host.canvas.getBoundingClientRect().top : host.blockOffset(index));
+  const height = rect?.height ?? host.heights.values[index];
+  return Math.max(
+    0,
+    block === 'center' ? top - (getViewportHeight(host.viewport) - height) / 2 : top,
+  );
 }

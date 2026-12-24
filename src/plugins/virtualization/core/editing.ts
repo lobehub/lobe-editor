@@ -160,23 +160,34 @@ export class IslandEditing {
     { dirtyElements, dirtyLeaves, editorState, tags }: UpdateListenerPayload,
   ) {
     if (island.loading || !island.ids.length || tags.has(BIND_TAG)) return;
+    // While the whole document is selected, the document editor's selection is that, not the island's.
+    const mirror = this.editable && !tags.has(VIRTUAL_SELECTION_TAG) && !this.all.active;
+    let mirrored = false;
     if (dirtyElements.size || dirtyLeaves.size) {
       const children = editorState.toJSON().root.children as SerializedBlock[];
       if (JSON.stringify(children) !== island.data) {
-        if (this.editable) this.writeBack(slot, island, children, tags.has(HISTORY_MERGE_TAG));
-        else if (island.ids.length === 1)
+        if (this.editable) {
+          // The selection goes into the same document update as the edit: one commit per keystroke.
+          const points = mirror && slot.id === this.owner ? editorState.read($readSelection) : null;
+          mirrored = this.writeBack(slot, island, children, tags.has(HISTORY_MERGE_TAG), points);
+        } else if (island.ids.length === 1)
           this.local.set(island.ids[0], { base: island.data, data: children });
       }
     }
     // After the write-back: Enter adds a row (and its id) to this island, which splits off before
     // the next keystroke rather than during it.
     if (island.ids.length > 1) this.merge.queueSplit(slot);
-    // While the whole document is selected, the document editor's selection is that, not the island's.
-    if (this.editable && !tags.has(VIRTUAL_SELECTION_TAG) && !this.all.active)
-      this.mirrorSelection(slot, island);
+    if (mirror && !mirrored) this.mirrorSelection(slot, island);
   }
 
-  private writeBack(slot: Slot, island: Island, children: SerializedBlock[], merge: boolean) {
+  /** Writes the island's blocks back; true when `points` were selected in the same update. */
+  private writeBack(
+    slot: Slot,
+    island: Island,
+    children: SerializedBlock[],
+    merge: boolean,
+    points: SelectionPoints | null,
+  ): boolean {
     const { host } = this;
     // A top-level block carrying the id of another row (or of a sibling) is new: the document
     // editor mints its id. Nested duplicates are repaired there too, against the whole document.
@@ -196,13 +207,22 @@ export class IslandEditing {
       current === island.data || !island.data
         ? children
         : mergeBlocks(JSON.parse(island.data), children, JSON.parse(current));
+    let selected = false;
     try {
-      host.document.replace(island.ids, send, String(slot.id), merge);
+      host.document.replace(
+        island.ids,
+        send,
+        String(slot.id),
+        merge,
+        points
+          ? (placed) => (selected = $applySelection(points, (b) => placed[b] ?? null))
+          : undefined,
+      );
     } catch {
       // The rows moved under the island (a concurrent change): show the document's rows again.
       island.generation = -1;
       host.publish();
-      return;
+      return false;
     }
     // Bring the ids the document editor minted (and any repair, or a merged remote change) back
     // into the island; while it composes, it keeps showing its own content until the end.
@@ -210,18 +230,19 @@ export class IslandEditing {
     const editor = island.kernel.getLexicalEditor();
     if (data === shown || !editor) {
       island.data = data;
-      return;
+      return selected;
     }
     if (editor.isComposing()) {
       island.data = shown;
       island.rows = undefined;
       island.deferred = true;
-      return;
+      return selected;
     }
     island.data = data;
     editor.update(() => void $syncChildren($getRoot(), JSON.parse(data)), {
       tag: bindTags(editor),
     });
+    return selected;
   }
 
   /** Copy the island's selection into the document editor (same blocks, same child paths). */

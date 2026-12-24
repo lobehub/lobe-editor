@@ -1,17 +1,22 @@
 import {
+  $getEditor,
   $getNodeByKey,
   $getRoot,
   $parseSerializedNode,
+  type EditorState,
+  type ElementNode,
   HISTORY_MERGE_TAG,
   HISTORY_PUSH_TAG,
   type LexicalEditor,
   type LexicalNode,
+  RootNode,
 } from 'lexical';
 
 import { $getNodeId } from '@/plugins/common/node/node-id';
 
 import { $serializeBlock, type SerializedBlock } from '../utils/serialize';
 import { $syncNode } from './sync';
+import { registerRootTextCache } from './text-cache';
 
 export interface DocumentRow {
   data: SerializedBlock;
@@ -46,22 +51,114 @@ const nodeIdOf = (data: SerializedBlock): string | undefined => {
  */
 export class VirtualDocument {
   rows: DocumentRow[] = [];
-  /** Called after the rows changed, with the island tag when an island's write-back changed them. */
-  onChange?: (source: string | undefined, tags: Set<string>) => void;
+  /**
+   * Called after the rows changed, with the island tag when an island's write-back changed them.
+   * `structural` is false when the same rows (keys and ids, in order) remain and only their content
+   * changed.
+   */
+  onChange?: (source: string | undefined, tags: Set<string>, structural: boolean) => void;
   /** The top-level keys the last `replace` left in place of the island's rows. */
   lastReplace?: { keys: string[]; source: string };
   private unsubscribe: () => void;
   private lastEdit?: { count: number; ids: string; source: string; time: number };
+  /** Row index by node key. */
+  private positions = new Map<string, number>();
+  /** Whether the last `read` changed the row list itself (not only row content). */
+  private structural = true;
+  /** States reached by an update whose dirty sets list every change (see the root transform). */
+  private incremental = new WeakSet<EditorState>();
+  private stopTransform: () => void;
+  private stopTextCache: () => void;
 
   constructor(readonly editor: LexicalEditor) {
     this.read();
-    this.unsubscribe = editor.registerUpdateListener(({ dirtyElements, dirtyLeaves, tags }) => {
-      const dirty = new Set([...dirtyElements.keys(), ...dirtyLeaves]);
-      if (!this.read(dirty)) return;
-      const source = [...tags].find((tag) => tag.startsWith(VIRTUAL_ISLAND_TAG_PREFIX));
-      if (!source) this.lastEdit = undefined;
-      this.onChange?.(source, tags);
+    this.stopTextCache = registerRootTextCache(editor);
+    this.stopTransform = editor.registerNodeTransform(RootNode, () => {
+      const active = $getEditor();
+      // FULL_RECONCILE (2): a replaced state, whose changes no dirty set lists.
+      if (active._pendingEditorState && active._dirtyType !== 2)
+        this.incremental.add(active._pendingEditorState);
     });
+    this.unsubscribe = editor.registerUpdateListener(
+      ({ dirtyElements, dirtyLeaves, editorState, prevEditorState, tags }) => {
+        const dirty = new Set([...dirtyElements.keys(), ...dirtyLeaves]);
+        // Dirty sets list every changed node (with its ancestors) only for an update whose
+        // transforms ran on it; a replaced state (setEditorState) only marks the root.
+        const listed = dirty.size === 0 || this.incremental.has(editorState);
+        const changed =
+          (listed ? this.readChanged(dirty, prevEditorState) : undefined) ?? this.read(dirty);
+        if (!changed) return;
+        const source = [...tags].find((tag) => tag.startsWith(VIRTUAL_ISLAND_TAG_PREFIX));
+        if (!source) this.lastEdit = undefined;
+        this.onChange?.(source, tags, this.structural);
+      },
+    );
+  }
+
+  /** The row id of a top-level node key. */
+  idOfKey(key: string) {
+    const index = this.positions.get(key);
+    return index === undefined ? undefined : this.rows[index]?.id;
+  }
+
+  /**
+   * Re-reads only the dirty rows when the top-level list itself did not change (no block moved,
+   * arrived or left): proportional to the update, not to the document. Undefined when it did, and
+   * the whole list must be read again.
+   */
+  private readChanged(dirty: Set<string>, previous: EditorState): boolean | undefined {
+    const state = this.editor.getEditorState();
+    const nodes = state._nodeMap;
+    const before = previous._nodeMap;
+    const root = nodes.get('root') as ElementNode | undefined;
+    const oldRoot = before.get('root') as ElementNode | undefined;
+    if (
+      !root ||
+      !oldRoot ||
+      root.__size !== this.rows.length ||
+      root.__size !== oldRoot.__size ||
+      root.__first !== oldRoot.__first ||
+      root.__last !== oldRoot.__last
+    )
+      return undefined;
+    const touched: number[] = [];
+    for (const key of dirty) {
+      if (key === 'root') continue;
+      const node = nodes.get(key);
+      const old = before.get(key);
+      const position = this.positions.get(key);
+      const topLevel = node?.__parent === 'root' || old?.__parent === 'root';
+      if (!topLevel) continue;
+      // A top-level block arrived, left or moved: the list changed.
+      if (
+        position === undefined ||
+        !node ||
+        !old ||
+        node.__parent !== old.__parent ||
+        node.__prev !== old.__prev ||
+        node.__next !== old.__next
+      )
+        return undefined;
+      touched.push(position);
+    }
+    if (!touched.length) {
+      this.structural = false;
+      return false;
+    }
+    const rows = this.rows.slice();
+    let structural = false;
+    state.read(() => {
+      for (const index of touched) {
+        const node = $getNodeByKey(rows[index].key)!;
+        const data = $serializeBlock(node);
+        const row = { data, id: $blockIdOf(node), key: node.getKey(), node, pool: poolOf(data) };
+        if (row.id !== rows[index].id || row.pool !== rows[index].pool) structural = true;
+        rows[index] = row;
+      }
+    });
+    this.rows = rows;
+    this.structural = structural;
+    return true;
   }
 
   /** Re-reads the rows; true when any row changed. */
@@ -85,6 +182,8 @@ export class VirtualDocument {
     );
     if (rows.length !== this.rows.length) changed = true;
     this.rows = rows;
+    this.positions = new Map(rows.map((row, index) => [row.key, index]));
+    this.structural = true;
     return changed;
   }
 
@@ -94,7 +193,14 @@ export class VirtualDocument {
    * binding sees an edit, not a delete and an insert; unmatched blocks are created, unmatched
    * rows removed. The document editor's transforms mint ids for new nodes and repair duplicates.
    */
-  replace(ids: string[], children: SerializedBlock[], source: string, mergeHistory = false) {
+  replace(
+    ids: string[],
+    children: SerializedBlock[],
+    source: string,
+    mergeHistory = false,
+    /** Runs at the end of the same update with the blocks now in place (to set the selection). */
+    after?: (placed: LexicalNode[]) => void,
+  ) {
     const first = this.rows.findIndex((row) => row.id === ids[0]);
     if (first < 0 || ids.some((id, i) => this.rows[first + i]?.id !== id))
       throw new Error('Virtual editor island is stale or noncontiguous');
@@ -146,6 +252,7 @@ export class VirtualDocument {
         });
         for (const node of nodes) if (!kept.has(node) && node.isAttached()) node.remove();
         this.lastReplace = { keys: placed.map((node) => node.getKey()), source: tag };
+        after?.(placed.map((node) => node.getLatest()));
       },
       { discrete: true, tag: [merge ? HISTORY_MERGE_TAG : HISTORY_PUSH_TAG, tag] },
     );
@@ -176,6 +283,8 @@ export class VirtualDocument {
   }
 
   dispose() {
+    this.stopTransform();
+    this.stopTextCache();
     this.unsubscribe();
   }
 }
