@@ -1,3 +1,4 @@
+import { focusAtPoint } from '../core/blank-press';
 import type { EditorRecycler } from '../core/recycler';
 import { createPointApi } from './points';
 import type { BlockLocator } from './registry';
@@ -50,6 +51,8 @@ export function createRecyclerBlockLocator(
     },
     element,
     editorOf: (blockId) => controller.mountedBlock(blockId)?.editor ?? null,
+    focusAt: (clientX, clientY) =>
+      !!controller.options.editable && focusAtPoint(controller, clientX, clientY),
     clientTop(blockId) {
       const at = offset(blockId);
       return at === null ? null : content.getBoundingClientRect().top + at;

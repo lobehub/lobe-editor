@@ -10,6 +10,12 @@ import type { DocumentPoint, RenderedRange } from './points';
 export interface BlockLocator {
   /** The editor whose DOM holds the block (an island under virtualization, else the document editor); null when not mounted. */
   editorOf: (blockId: string) => LexicalEditor | null;
+  /**
+   * Puts the caret in the block at a client point, at the character nearest it (a press in a blank
+   * area beside the blocks: islands only cover their blocks). False when no block is there or the
+   * surface is read-only. Only on a virtualized surface; a standard one has its root for that.
+   */
+  focusAt?: (clientX: number, clientY: number) => boolean;
   /** The mounted top-level block element, or null when not mounted or unknown. */
   element: (blockId: string) => HTMLElement | null;
   /** Top of the block in client (viewport) coordinates, like `getBoundingClientRect().top`: measured when mounted, estimated otherwise; null for an unknown id. */

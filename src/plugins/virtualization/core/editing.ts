@@ -17,6 +17,7 @@ import {
 import type { IEditorKernel } from '@/types';
 
 import type { SerializedBlock } from '../utils/serialize';
+import { registerBlankPress } from './blank-press';
 import { VIRTUAL_ISLAND_TAG_PREFIX } from './document';
 import { DocumentSelection } from './document-selection';
 import { relayDocumentServices } from './document-services';
@@ -97,8 +98,11 @@ export class IslandEditing {
   /** Read-only islands keep their own UI state (a collapsed section) per row until it changes. */
   private local = new Map<string, { base: string; data: SerializedBlock[] }>();
 
+  private stopBlankPress: () => void;
+
   constructor(private readonly host: EditorRecycler) {
     host.canvas.addEventListener('focusin', this.onFocusIn);
+    this.stopBlankPress = registerBlankPress(host);
     this.merge = new IslandMerge(host, () => this.owner);
     this.all = new DocumentSelection(host);
   }
@@ -384,6 +388,7 @@ export class IslandEditing {
 
   dispose() {
     this.host.canvas.removeEventListener('focusin', this.onFocusIn);
+    this.stopBlankPress();
     this.merge.dispose();
     this.all.dispose();
   }
