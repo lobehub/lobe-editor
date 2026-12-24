@@ -29,7 +29,9 @@ import {
  * Signed or local asset URLs are replaced with example.com placeholders.
  *
  * Intended normalisations (each fixture lists the ones it exercises in `normalisations`):
- * - cursor-padding: a zero-width cursor node is added next to inline code / inline decorators.
+ * - cursor-padding: a zero-width cursor node is added next to inline decorators, and at the start
+ *   of inline code that has none; adjacent cursors inside inline code are cut to one (the first
+ *   stored one keeps its id).
  * - code-format-to-codeInline: a text node with the code format becomes a codeInline element.
  * - inline-under-root-wrapped: an inline node stored directly under the root is wrapped in a
  *   paragraph.
