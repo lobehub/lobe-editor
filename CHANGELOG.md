@@ -2,6 +2,37 @@
 
 # Changelog
 
+### [Version&nbsp;7.4.4](https://github.com/lobehub/lobe-editor/compare/v7.4.3...v7.4.4)
+<sup>Released on **2026-12-25**</sup>
+
+
+#### 💄 Styles
+
+- **editor**: Article and panel document layouts chosen by editor width.
+
+
+<br/>
+
+
+
+<details>
+<summary><kbd>Improvements and Fixes</kbd></summary>
+
+
+
+#### Styles
+
+* **editor**: Article and panel document layouts chosen by editor width, closes [#259](https://github.com/lobehub/lobe-editor/issues/259) ([c9319ab](https://github.com/lobehub/lobe-editor/commit/c9319ab))
+
+</details>
+
+
+<div align="right">
+
+[![](https://img.shields.io/badge/-BACK_TO_TOP-151515?style=flat-square)](#readme-top)
+
+</div>
+
 ### [Version&nbsp;7.4.3](https://github.com/lobehub/lobe-editor/compare/v7.4.2...v7.4.3)
 <sup>Released on **2026-12-25**</sup>
 
