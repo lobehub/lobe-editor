@@ -2,6 +2,130 @@
 
 # Changelog
 
+### [Version&nbsp;7.4.5](https://github.com/lobehub/lobe-editor/compare/v7.4.4...v7.4.5)
+<sup>Released on **2026-12-25**</sup>
+
+
+#### 💄 Styles
+
+- **file**: Sit an inline file chip on the surrounding text baseline.
+
+
+<br/>
+
+
+
+<details>
+<summary><kbd>Improvements and Fixes</kbd></summary>
+
+
+
+#### Styles
+
+* **file**: Sit an inline file chip on the surrounding text baseline, closes [#266](https://github.com/lobehub/lobe-editor/issues/266) ([c854f64](https://github.com/lobehub/lobe-editor/commit/c854f64))
+
+</details>
+
+
+<div align="right">
+
+[![](https://img.shields.io/badge/-BACK_TO_TOP-151515?style=flat-square)](#readme-top)
+
+</div>
+
+### [Version&nbsp;7.4.4](https://github.com/lobehub/lobe-editor/compare/v7.4.3...v7.4.4)
+<sup>Released on **2026-12-25**</sup>
+
+
+#### 💄 Styles
+
+- **editor**: Article and panel document layouts chosen by editor width.
+
+
+<br/>
+
+
+
+<details>
+<summary><kbd>Improvements and Fixes</kbd></summary>
+
+
+
+#### Styles
+
+* **editor**: Article and panel document layouts chosen by editor width, closes [#259](https://github.com/lobehub/lobe-editor/issues/259) ([c9319ab](https://github.com/lobehub/lobe-editor/commit/c9319ab))
+
+</details>
+
+
+<div align="right">
+
+[![](https://img.shields.io/badge/-BACK_TO_TOP-151515?style=flat-square)](#readme-top)
+
+</div>
+
+### [Version&nbsp;7.4.3](https://github.com/lobehub/lobe-editor/compare/v7.4.2...v7.4.3)
+<sup>Released on **2026-12-25**</sup>
+
+
+#### 🐛 Bug Fixes
+
+- **editor**: Inline images in text, block card icon, embed spacing and Mermaid opening on its diagram.
+
+
+<br/>
+
+
+
+<details>
+<summary><kbd>Improvements and Fixes</kbd></summary>
+
+
+
+#### What's fixed
+
+* **editor**: Inline images in text, block card icon, embed spacing and Mermaid opening on its diagram, closes [#265](https://github.com/lobehub/lobe-editor/issues/265) ([cea3670](https://github.com/lobehub/lobe-editor/commit/cea3670))
+
+</details>
+
+
+<div align="right">
+
+[![](https://img.shields.io/badge/-BACK_TO_TOP-151515?style=flat-square)](#readme-top)
+
+</div>
+
+### [Version&nbsp;7.4.2](https://github.com/lobehub/lobe-editor/compare/v7.4.1...v7.4.2)
+<sup>Released on **2026-12-24**</sup>
+
+
+#### 🐛 Bug Fixes
+
+- **code**: Stop inline code gaining a cursor node on every load.
+
+
+<br/>
+
+
+
+<details>
+<summary><kbd>Improvements and Fixes</kbd></summary>
+
+
+
+#### What's fixed
+
+* **code**: Stop inline code gaining a cursor node on every load, closes [#264](https://github.com/lobehub/lobe-editor/issues/264) ([759c454](https://github.com/lobehub/lobe-editor/commit/759c454))
+
+</details>
+
+
+<div align="right">
+
+[![](https://img.shields.io/badge/-BACK_TO_TOP-151515?style=flat-square)](#readme-top)
+
+</div>
+
 ### [Version&nbsp;7.4.1](https://github.com/lobehub/lobe-editor/compare/v7.4.0...v7.4.1)
 <sup>Released on **2026-12-19**</sup>
 

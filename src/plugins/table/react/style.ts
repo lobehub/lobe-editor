@@ -1,5 +1,7 @@
 import { createStaticStyles } from '@lobehub/ui';
 
+import { inDocumentLayout } from '@/plugins/common/react/documentScope';
+
 export const styles = createStaticStyles(
   ({ css, cssVar }) => css`
     position: relative;
@@ -360,6 +362,19 @@ export const styles = createStaticStyles(
 
     .lobe-editor-table-delete-preview {
       background-color: color-mix(in srgb, ${cssVar.colorError} 20%, transparent) !important;
+    }
+
+    /* Document layouts: smaller type with aligned digits, so tables read as data. */
+    ${inDocumentLayout()} .editor_table {
+      font-size: 0.875em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.6;
+
+      /* Header row: bold at the cells' size; colour and fill come from the base rule. */
+      tr:first-of-type > .editor_table_cell_header {
+        font-size: 1em;
+        font-weight: 600;
+      }
     }
   `,
 );

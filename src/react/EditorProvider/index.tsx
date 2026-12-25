@@ -1,5 +1,6 @@
 'use client';
 
+import { merge } from 'es-toolkit/compat';
 import { createContext, type ReactNode, use, useMemo } from 'react';
 
 type LocaleType = typeof import('@/locale').default;
@@ -23,12 +24,17 @@ export interface EditorProviderProps {
   config?: EditorProviderConfig;
 }
 
+/**
+ * A nested provider inherits the nearest parent's config and overrides it key by key (locale and
+ * theme are merged deeply), so an app can set the locale once at the top.
+ */
 export const EditorProvider = ({ children, config = {} }: EditorProviderProps) => {
+  const parent = use(EditorContext);
   const value = useMemo<EditorContextValue>(
     () => ({
-      config,
+      config: merge({}, parent.config, config),
     }),
-    [config],
+    [parent.config, config],
   );
 
   return <EditorContext value={value}>{children}</EditorContext>;

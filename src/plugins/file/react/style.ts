@@ -47,11 +47,17 @@ export const styles = createStaticStyles(({ css, cssVar }) => ({
       background: ${cssVar.colorFillTertiary};
     }
   `,
+  // Baseline-aligned so the chip's baseline is the file name's and the name sits on the
+  // surrounding text's line; the icon and the actions centre on the row instead.
   fileContent: css`
     display: inline-flex;
     gap: 0.2em;
-    align-items: center;
-    vertical-align: middle;
+    align-items: baseline;
+
+    > img,
+    > [data-file-actions] {
+      align-self: center;
+    }
   `,
   fileActions: css`
     display: inline-flex;
@@ -59,7 +65,9 @@ export const styles = createStaticStyles(({ css, cssVar }) => ({
     align-items: center;
     margin-inline-start: 0.2em;
   `,
+  // As tall as the 18px icon: the row's centred icon and actions then share the name's centre.
   fileName: css`
+    line-height: 18px;
     word-break: break-word;
   `,
 }));

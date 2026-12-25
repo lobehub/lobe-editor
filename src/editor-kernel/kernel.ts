@@ -119,6 +119,10 @@ export class Kernel extends EventEmitter implements IEditorKernel {
     return this.historyState;
   }
 
+  getPlugins(): Array<IPlugin> {
+    return this.plugins.map((plugin) => [plugin, this.pluginsConfig.get(plugin)]);
+  }
+
   isEditable(): boolean {
     return this.editor?.isEditable() || false;
   }
@@ -970,7 +974,9 @@ export class Kernel extends EventEmitter implements IEditorKernel {
 
   registerLocale(locale: Partial<Record<keyof ILocaleKeys, string>>): void {
     const localeKeys = Object.keys(locale);
-    this.localeMap = merge(this.localeMap, locale);
+    // Merge into a copy: the initial map is the shared default locale module, and merging into it
+    // in place would change the strings of every other kernel.
+    this.localeMap = merge({}, this.localeMap, locale);
     this.logger.debug(`🌐 Locale: ${localeKeys.length} keys`);
   }
 

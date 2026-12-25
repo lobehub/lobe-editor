@@ -1,6 +1,5 @@
 'use client';
 
-import { cx } from '@lobehub/ui';
 import { COMMAND_PRIORITY_EDITOR, KEY_DOWN_COMMAND } from 'lexical';
 import {
   Children,
@@ -21,6 +20,7 @@ import { useDecorators } from '@/editor-kernel/react/useDecorators';
 import { MarkdownPlugin } from '@/plugins/markdown/plugin';
 
 import { CommonPlugin } from '../plugin';
+import { getEditorRootProps } from './editorRoot';
 import HeadingActions from './HeadingActions';
 import Placeholder from './Placeholder';
 import { getMarkdownThemeStyles, styles } from './style';
@@ -59,25 +59,20 @@ const ReactPlainText = memo<ReactPlainTextProps>(
     const isChat = variant === 'chat';
     const headingAnchor = enableHeadingAnchor ?? !isChat;
     const headingFold = enableHeadingFold ?? !isChat;
-    const {
-      fontSize = isChat ? 14 : 16,
-      headerMultiple = isChat ? 0.25 : 0.6,
-      lineHeight = isChat ? 1.4 : 1.6,
-      marginMultiple = isChat ? 1 : 2,
-      ...restTheme
-    } = theme;
+    const { fontSize, headerMultiple, lineHeight, marginMultiple, ...restTheme } = theme;
     const editorContainerRef = useRef<HTMLDivElement>(null);
     const [editor] = useLexicalComposerContext();
     const decorators = useDecorators(editor, LexicalErrorBoundary);
 
-    const cssVariables = useMemo<Record<string, string>>(
-      () => ({
-        '--common-font-size': `${fontSize}px`,
-        '--common-header-multiple': String(headerMultiple),
-        '--common-line-height': String(lineHeight),
-        '--common-margin-multiple': String(marginMultiple),
-      }),
-      [fontSize, headerMultiple, marginMultiple, lineHeight],
+    const rootProps = useMemo(
+      () =>
+        getEditorRootProps({
+          className,
+          style,
+          theme: { fontSize, headerMultiple, lineHeight, marginMultiple },
+          variant,
+        }),
+      [className, style, variant, fontSize, headerMultiple, marginMultiple, lineHeight],
     );
 
     const computedThemeStyles = useMemo(
@@ -242,13 +237,7 @@ const ReactPlainText = memo<ReactPlainTextProps>(
     };
 
     return (
-      <div
-        className={cx(styles.root, styles.variant, className)}
-        style={{
-          ...cssVariables,
-          ...style,
-        }}
-      >
+      <div {...rootProps}>
         <div
           className={styles.editorContent}
           contentEditable={editable ?? true}

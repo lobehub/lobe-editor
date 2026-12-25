@@ -1,5 +1,7 @@
 import { createStaticStyles } from '@lobehub/ui';
 
+import { inDocumentLayout } from '@/plugins/common/react/documentScope';
+
 export const styles = createStaticStyles(
   ({ css, cssVar }) => css`
     .editor_listUnordered&,
@@ -118,6 +120,16 @@ export const styles = createStaticStyles(
 
     .editor_listItemNested {
       list-style-type: none;
+    }
+
+    /* Document layouts: lists sit on the paragraph rhythm with tighter items. */
+    ${inDocumentLayout('.editor_listUnordered&')},
+    ${inDocumentLayout('.editor_listOrdered&')} {
+      margin-block: var(--lobe-markdown-paragraph-gap);
+    }
+
+    ${inDocumentLayout()} .editor_listItem {
+      margin-block: 0.375em;
     }
   `,
 );

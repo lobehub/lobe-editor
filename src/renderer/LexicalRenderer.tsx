@@ -7,6 +7,10 @@ import { motion } from 'motion/react';
 import { createElement, type ReactElement, type ReactNode, use, useMemo } from 'react';
 
 import { setEditorStateAsStored } from '@/editor-kernel/utils';
+import {
+  EDITOR_VARIANT_ATTRIBUTE,
+  getEditorVariantAttribute,
+} from '@/plugins/common/react/documentScope';
 
 import { renderNode } from './engine/render-tree';
 import { rendererNodes } from './nodes';
@@ -57,14 +61,18 @@ export function LexicalRenderer({
     return result;
   }, [value, overrides, extraNodes, renderContext, variant]);
 
-  const cssVars = getCSSVariables(variant);
+  const cssVars = getCSSVariables(variant, {
+    fontSize: style?.fontSize,
+    lineHeight: style?.lineHeight,
+  });
 
   // Mirrors Editor's structure: outer div (flex column + CSS vars + theme rules)
   // → inner div (block, allows normal margin collapse like contentEditable)
   const tree = createElement(
     Tag,
     {
-      className: getRendererClassName(className),
+      className: getRendererClassName(className, variant),
+      [EDITOR_VARIANT_ATTRIBUTE]: getEditorVariantAttribute(variant),
       style: { ...cssVars, ...style },
     },
     createElement('div', null, content),

@@ -312,6 +312,11 @@ export interface IEditorKernel extends IEditor {
    * Clone the current editor kernel instance
    */
   cloneNodeEditor(): IEditorKernel;
+  /**
+   * The registered plugins with their configs, in registration order: enough to build another
+   * kernel with the same plugins (virtualization islands do).
+   */
+  getPlugins(): Array<IPlugin>;
   emit<T extends keyof IKernelEventMap>(event: T, params: Parameters<IKernelEventMap[T]>[0]): void;
   /**
    * Get editor Node decorator for specific Node rendering
@@ -432,6 +437,13 @@ export interface IEditorPlugin<IConfig> {
  */
 export interface IEditorPluginConstructor<IConfig> {
   readonly pluginName: string; // Plugin name, must be unique
+  /**
+   * How the virtualized surface treats the plugin. Unset: every island editor gets a copy.
+   * `'exclude'`: only the document editor runs it (it owns a service or state outside the
+   * editor that one copy should hold). `'unsupported'`: the virtualized surface falls back to
+   * the standard surface while the document editor has it (collaboration bindings).
+   */
+  readonly virtualIsland?: 'exclude' | 'unsupported';
   new (kernel: IEditorKernel, config?: IConfig): IEditorPlugin<IConfig>;
 }
 

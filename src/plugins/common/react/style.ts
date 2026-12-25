@@ -1,6 +1,18 @@
 import { createStaticStyles, cx, keyframes } from '@lobehub/ui';
 
 import type { CommonPluginOptions } from '../plugin';
+import { DOCUMENT_CONTAINER_NAME, getDocumentTypographyCss } from './documentLayout';
+import {
+  afterHeading,
+  documentFirstChild,
+  documentLastChild,
+  headingAfterHeading,
+  OUTSIDE_NESTED_CHAT as G,
+} from './documentScope';
+import { styles as placeholderStyles } from './Placeholder/style';
+
+// Built outside the template: emotion inlines the styles of a bare registered class name.
+const placeholderSelector = `.${placeholderStyles.placeholder}`;
 
 const cursorBlink = keyframes`
   to {
@@ -235,6 +247,131 @@ export const styles = createStaticStyles(({ css, cssVar }) => {
     }
   `;
 
+  /*
+   * Document layouts (every variant but chat). The root is a size container; its
+   * direct children (content, placeholder) take the panel values, switched to
+   * article from a 560px container or on a phone-width viewport
+   * (see documentLayout.ts). Host overrides arrive as --common-*.
+   * Element rules carry G (OUTSIDE_NESTED_CHAT) so a chat editor nested in a
+   * document keeps its own look.
+   */
+  const documentContainer = css`
+    container: ${DOCUMENT_CONTAINER_NAME} / inline-size;
+
+    > * {
+      font-size: var(--lobe-markdown-font-size);
+      line-height: var(--lobe-markdown-line-height);
+    }
+
+    /* Sits on the first paragraph, which starts flush in document layouts. */
+    ${placeholderSelector} {
+      margin-block: 0;
+      letter-spacing: normal;
+    }
+  `;
+
+  const documentHeader = css`
+    h1${G}, h2${G}, h3${G}, h4${G}, h5${G}, h6${G} {
+      font-weight: 600;
+    }
+
+    h1${G} {
+      font-weight: 700;
+    }
+
+    h2${G} {
+      font-weight: 650;
+    }
+
+    /* Tight tracking suits large Latin type; CJK headings keep solid setting. */
+    h1${G}:not(:lang(zh), :lang(ja), :lang(ko)) {
+      letter-spacing: -0.015em;
+    }
+
+    h2${G}:not(:lang(zh), :lang(ja), :lang(ko)) {
+      letter-spacing: -0.01em;
+    }
+
+    h6${G} {
+      color: ${cssVar.colorTextSecondary};
+    }
+
+    ${getDocumentTypographyCss()}
+
+    ${documentFirstChild(':is(h1, h2, h3, h4, h5, h6)', '& ', G)} {
+      margin-block-start: 0;
+    }
+  `;
+
+  // Same rules as the end of `header`; chat keeps its own copy so its CSS is unchanged.
+  const documentHeadingFold = css`
+    [data-heading-hidden='true'] {
+      display: none !important;
+    }
+
+    [data-heading-folded='true']::after {
+      content: '…';
+      user-select: none;
+      margin-inline-start: 0.25em;
+      color: ${cssVar.colorTextQuaternary};
+    }
+  `;
+
+  const documentP = css`
+    p${G} {
+      margin-block: var(--lobe-markdown-paragraph-gap);
+    }
+
+    ${documentFirstChild('p', '& ', G)} {
+      margin-block-start: 0;
+    }
+
+    ${documentLastChild('p', '& ', G)} {
+      margin-block-end: 0;
+    }
+  `;
+
+  const documentBlockquote = css`
+    .editor_quote${G} {
+      margin-block: var(--lobe-markdown-paragraph-gap);
+      margin-inline: 0;
+      padding-block: 0;
+      padding-inline: 1em 0;
+      border-inline-start: solid 2px ${cssVar.colorBorder};
+
+      color: ${cssVar.colorTextSecondary};
+    }
+  `;
+
+  /*
+   * The block after a heading starts flush, so the heading's own (smaller)
+   * bottom margin sets the gap. The second selector covers the first child of
+   * that block: a decorator's inner element (code block, hr) or a list's first
+   * item, whose top margin would otherwise collapse through into the gap.
+   * Weight (0,2,1) beats every plugin document rule, which inDocumentLayout()
+   * keeps at the plugin selector's own weight. The leading `& ` is needed:
+   * stylis attaches a selector that starts with `:` to the class itself.
+   */
+  const documentAfterHeading = css`
+    ${afterHeading('& ', G)} {
+      margin-block-start: 0;
+    }
+  `;
+
+  /* A heading right after another keeps a reduced gap instead of starting flush. */
+  const documentHeadingAfterHeading = css`
+    ${headingAfterHeading('& ', G)} {
+      margin-block-start: 0.9em;
+    }
+  `;
+
+  /* Browsers add CJK–Latin spacing on their own (text-autospace); a wide margin doubles it. */
+  const documentCode = css`
+    .editor_code${G} {
+      margin-inline: 0.1em;
+    }
+  `;
+
   const editorContent = css`
     flex: 1;
     min-height: 0;
@@ -244,6 +381,17 @@ export const styles = createStaticStyles(({ css, cssVar }) => {
   return {
     blockquote,
     code,
+    documentVariant: cx(
+      documentContainer,
+      documentHeader,
+      documentHeadingFold,
+      documentP,
+      documentBlockquote,
+      code,
+      documentCode,
+      documentAfterHeading,
+      documentHeadingAfterHeading,
+    ),
     editorContent,
     header,
     p,
