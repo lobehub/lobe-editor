@@ -16,7 +16,7 @@ import { SELECT_AFTER_CODEMIRROR_COMMAND, SELECT_BEFORE_CODEMIRROR_COMMAND } fro
 import { loadCodeMirror } from '../lib';
 import type { CodeMirrorNode } from '../node/CodeMirrorNode';
 import MermaidPreview from './MermaidPreview';
-import { opensOnPreview } from './preview';
+import { opensOnPreview, showsPreview } from './preview';
 import { useCodemirrorEditLock } from './useCodemirrorEditLock';
 
 interface ReactCodemirrorNodeProps {
@@ -46,6 +46,18 @@ const ReactCodemirrorNode: FC<ReactCodemirrorNodeProps> = ({ node, className, ed
   const [expand, setExpand] = useState<boolean>(true);
   const [preview, setPreview] = useState<boolean>(() => opensOnPreview(node.lang, node.code));
   const [code, setCode] = useState<string>(node.code);
+  const previewing = showsPreview(preview, selectedLang, code);
+
+  // Undo, a collaborator or a document load can change the code without this editor's input.
+  useEffect(() => {
+    setCode(node.code);
+  }, [node.code]);
+
+  // Once the code is empty the block is back in code mode: typing the first character of a new
+  // diagram must not switch to a preview that hides the editor.
+  useEffect(() => {
+    if (!code.trim()) setPreview(false);
+  }, [code]);
   const { acquireLock, isLockedByRemote, lockOwnerName, releaseLock } = useCodemirrorEditLock(
     node.getKey(),
     'CodeMirror block',
@@ -416,10 +428,10 @@ const ReactCodemirrorNode: FC<ReactCodemirrorNodeProps> = ({ node, className, ed
       <Toolbar
         expand={expand}
         extra={
-          selectedLang === 'mermaid' ? (
+          selectedLang === 'mermaid' && code.trim() ? (
             <ActionIcon
               className={'cm-hidden-actions'}
-              icon={preview ? CodeXml : Eye}
+              icon={previewing ? CodeXml : Eye}
               onClick={() => setPreview(!preview)}
               size="small"
               title={labels.preview}
@@ -441,16 +453,11 @@ const ReactCodemirrorNode: FC<ReactCodemirrorNodeProps> = ({ node, className, ed
       />
 
       {/* CodeMirror 编辑器容器 */}
-      <div
-        className={cx(
-          'cm-container',
-          (!expand || (preview && selectedLang === 'mermaid')) && 'cm-container-collapsed',
-        )}
-      >
+      <div className={cx('cm-container', (!expand || previewing) && 'cm-container-collapsed')}>
         <textarea className={'cm-textarea'} ref={ref} />
       </div>
 
-      {expand && preview && selectedLang === 'mermaid' && (
+      {expand && previewing && (
         <div className={'cm-container'} onMouseDown={(e) => e.stopPropagation()}>
           <MermaidPreview code={code} />
         </div>
