@@ -1,5 +1,8 @@
+import { $getNodeByKey } from 'lexical';
 import { useEffect } from 'react';
 
+import { $blockIdOf } from '@/plugins/virtualization/core/document';
+import { getBlockLocator, watchBlockLocator } from '@/plugins/virtualization/locator/registry';
 import type { IEditor } from '@/types';
 
 import type { ITocService } from '../../service';
@@ -41,12 +44,33 @@ export function useActiveHeading({
       let nextActiveKey = flatItems[0]?.key ?? null;
       const containerTop =
         scrollContainer instanceof Window ? 0 : scrollContainer.getBoundingClientRect().top;
+      // A virtualized surface mounts only the blocks near the viewport: place the others by the
+      // block locator (estimated until measured), through the top-level block holding the heading.
+      const locator = getBlockLocator(lexicalEditor);
+      const blockIds = locator
+        ? lexicalEditor.getEditorState().read(
+            () =>
+              new Map(
+                flatItems.map((item) => {
+                  const node = $getNodeByKey(item.key);
+                  const block = node?.getTopLevelElement() ?? node;
+                  return [item.key, block ? $blockIdOf(block) : null] as const;
+                }),
+              ),
+          )
+        : null;
 
       for (const item of flatItems) {
         const element = lexicalEditor.getElementByKey(item.key);
-        if (!element) continue;
+        const blockId = blockIds?.get(item.key);
+        const clientTop = element
+          ? element.getBoundingClientRect().top
+          : blockId && locator
+            ? locator.clientTop(blockId)
+            : null;
+        if (clientTop === null) continue;
 
-        const top = element.getBoundingClientRect().top - containerTop;
+        const top = clientTop - containerTop;
         if (top <= offsetTop + 1) {
           nextActiveKey = item.key;
         } else {
@@ -67,6 +91,13 @@ export function useActiveHeading({
     };
 
     measure();
+    // Re-measure when the surface's locator changes (installed, mounted set, heights).
+    let stopLocator = getBlockLocator(lexicalEditor)?.subscribe(scheduleMeasure);
+    const stopWatching = watchBlockLocator(lexicalEditor, () => {
+      stopLocator?.();
+      stopLocator = getBlockLocator(lexicalEditor)?.subscribe(scheduleMeasure);
+      scheduleMeasure();
+    });
     const scrollOptions = { passive: true } as const;
     const documentScrollOptions = { capture: true, passive: true } as const;
     scrollContainer.addEventListener('scroll', scheduleMeasure, scrollOptions);
@@ -74,6 +105,8 @@ export function useActiveHeading({
     window.addEventListener('resize', scheduleMeasure);
 
     return () => {
+      stopWatching();
+      stopLocator?.();
       if (frameId !== null) {
         window.cancelAnimationFrame(frameId);
       }

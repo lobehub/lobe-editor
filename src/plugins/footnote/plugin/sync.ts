@@ -71,11 +71,17 @@ export function $normalizeFootnotes(): void {
   });
 }
 
-function applyFootnoteDom(editor: LexicalEditor, state: FootnoteState, unusedLabel: string) {
+/** Labels definitions with the service's numbers: the document's, when the service follows one. */
+function applyFootnoteDom(
+  editor: LexicalEditor,
+  state: FootnoteState,
+  numbers: Record<string, number>,
+  unusedLabel: string,
+) {
   for (const [identifier, { key }] of state.definitions) {
     const element = editor.getElementByKey(key);
     if (!element) continue;
-    const number = state.numbers.get(identifier);
+    const number = numbers[identifier];
     const label = element.querySelector<HTMLElement>(FOOTNOTE_LABEL_SELECTOR);
     if (label) {
       label.textContent = number ? `${number}.` : '';
@@ -97,6 +103,11 @@ export function registerFootnoteSync(
 ) {
   let dirty = true;
   let hasFootnotes = false;
+  let latest: FootnoteState | null = null;
+  const paint = () => {
+    if (latest && editor.getRootElement())
+      applyFootnoteDom(editor, latest, service.getSnapshot().numbers, getUnusedLabel());
+  };
   const markDirty = () => {
     dirty = true;
   };
@@ -113,6 +124,8 @@ export function registerFootnoteSync(
   };
 
   return mergeRegister(
+    // A followed service renumbers without a change in this editor.
+    service.subscribe(paint),
     editor.registerMutationListener(FootnoteNode, markDirty),
     editor.registerMutationListener(FootnoteDefinitionNode, markDirty),
     editor.registerMutationListener(FootnoteSectionNode, markDirty),
@@ -130,11 +143,14 @@ export function registerFootnoteSync(
         return { normalize: $needsNormalization(state), state };
       });
       hasFootnotes = state.references.size > 0 || state.definitions.size > 0;
+      latest = state;
       service.update(state);
-      if (editor.getRootElement()) applyFootnoteDom(editor, state, getUnusedLabel());
+      paint();
 
+      // Definition order is the document's: an editor holding part of it leaves it alone.
       if (
         normalize &&
+        !service.following &&
         editor.isEditable() &&
         !tags.has(COLLABORATION_TAG) &&
         !tags.has(HISTORIC_TAG)
