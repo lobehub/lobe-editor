@@ -2,6 +2,37 @@
 
 # Changelog
 
+### [Version&nbsp;7.4.5](https://github.com/lobehub/lobe-editor/compare/v7.4.4...v7.4.5)
+<sup>Released on **2026-12-25**</sup>
+
+
+#### 💄 Styles
+
+- **file**: Sit an inline file chip on the surrounding text baseline.
+
+
+<br/>
+
+
+
+<details>
+<summary><kbd>Improvements and Fixes</kbd></summary>
+
+
+
+#### Styles
+
+* **file**: Sit an inline file chip on the surrounding text baseline, closes [#266](https://github.com/lobehub/lobe-editor/issues/266) ([c854f64](https://github.com/lobehub/lobe-editor/commit/c854f64))
+
+</details>
+
+
+<div align="right">
+
+[![](https://img.shields.io/badge/-BACK_TO_TOP-151515?style=flat-square)](#readme-top)
+
+</div>
+
 ### [Version&nbsp;7.4.4](https://github.com/lobehub/lobe-editor/compare/v7.4.3...v7.4.4)
 <sup>Released on **2026-12-25**</sup>
 
