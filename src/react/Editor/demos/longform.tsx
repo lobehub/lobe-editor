@@ -10,6 +10,7 @@ import {
   ReactImagePlugin,
   ReactLinkPlugin,
   ReactListPlugin,
+  ReactLiteXmlPlugin,
   ReactMathPlugin,
   ReactMentionPlugin,
   ReactTablePlugin,
@@ -20,7 +21,7 @@ import { Flexbox, Segmented, Text } from '@lobehub/ui';
 import katex from 'katex';
 import { useEffect, useState } from 'react';
 
-import { LONGFORM_MARKDOWN, replaceInlinePlaceholders } from './longform/sample';
+import { LONGFORM_MARKDOWN, prepareLongformSample } from './longform/sample';
 
 const WIDTHS = [1000, 650, 480] as const;
 
@@ -34,11 +35,11 @@ export default () => {
   const editor = useEditor();
   const [width, setWidth] = useState<number>(1000);
 
-  // Mentions and files have no Markdown reader: swap their placeholders in once the page loads.
+  // Turn the sample's placeholders into nodes and pending agent edits once the page loads.
   useEffect(() => {
     const swap = () => {
       const lexical = editor.getLexicalEditor();
-      if (lexical) replaceInlinePlaceholders(lexical);
+      if (lexical) prepareLongformSample(lexical);
     };
     swap();
     editor.on('initialized', swap);
@@ -76,6 +77,7 @@ export default () => {
           content={LONGFORM_MARKDOWN}
           editor={editor}
           plugins={[
+            ReactLiteXmlPlugin,
             ReactListPlugin,
             ReactLinkPlugin,
             ReactCodePlugin,

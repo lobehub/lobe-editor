@@ -1,4 +1,13 @@
+import { $getNodeId } from '@/plugins/common/node/node-id';
 import { $createFileNode } from '@/plugins/file/node/FileNode';
+import { $createLinkBlockCardNode } from '@/plugins/link/node/LinkBlockCardNode';
+import { $createLinkCardNode } from '@/plugins/link/node/LinkCardNode';
+import { $createLinkIframeNode } from '@/plugins/link/node/LinkIframeNode';
+import {
+  LITEXML_APPLY_COMMAND,
+  LITEXML_INSERT_COMMAND,
+  LITEXML_REMOVE_COMMAND,
+} from '@/plugins/litexml/command/symbols';
 import { $createMentionNode } from '@/plugins/mention/node/MentionNode';
 import {
   $getRoot,
@@ -14,9 +23,9 @@ import {
  * full-width punctuation, plus an English-only section. Used by the document
  * typography demo and, repeated, by the virtualization demo.
  *
- * Mentions and files have no Markdown reader, so the text carries
- * `{{mention:Name}}` and `{{file:name|size}}` placeholders that
- * `replaceInlinePlaceholders` turns into nodes after the Markdown loads.
+ * Mentions, files and link cards have no Markdown reader, and agent edits are made by commands,
+ * so the text carries `{{kind:…}}` placeholders and marked paragraphs that
+ * `prepareLongformSample` turns into nodes and pending edits after the Markdown loads.
  */
 const section = (part: string, id: string) => `# 中英文混排长文样例${part} Long-form sample
 
@@ -44,6 +53,8 @@ LobeHub 的页面编辑器支持 Markdown、LiteXML 和 Loro 协同，单页上�
 
 ###### 六级标题 Heading 6：附注 Notes
 
+### 带 \`inline code\` 和[链接](https://lobehub.com)的标题 Heading with code and link
+
 ## 一个很长的二级标题，用来观察换行后的行高是否合适：当标题超过一行时 Long heading wraps onto a second line
 
 标题之后的第一段从顶部开始，紧贴它的标题。
@@ -58,6 +69,9 @@ LobeHub 的页面编辑器支持 Markdown、LiteXML 和 Loro 协同，单页上�
 
 1. 有序列表第一项 Ordered one
 2. 第二项 Ordered two
+   1. 嵌套的有序列表 Nested ordered
+   2. 第二个嵌套项 Second nested
+      - 有序里的无序 Bullet inside ordered
 3. 第三项 Ordered three
 
 从 9 开始编号的有序列表 A list that starts at nine：
@@ -68,6 +82,7 @@ LobeHub 的页面编辑器支持 Markdown、LiteXML 和 Loro 协同，单页上�
 
 - [ ] 待办事项 Todo item
 - [x] 已完成事项 Done item
+  - [ ] 嵌套的待办 Nested todo
 - [ ] 带 \`code\` 和 **粗体** 的待办
 
 ## 引用与提示 Quotes and alerts
@@ -75,9 +90,17 @@ LobeHub 的页面编辑器支持 Markdown、LiteXML 和 Loro 协同，单页上�
 > 引用块 Blockquote：设计的价值在于“确定性”。This is a quoted English sentence that should wrap naturally inside the quote bar.
 >
 > 第二段引用 Second paragraph of the quote.
+>
+> - 引用里的列表 A list inside a quote
+> - 第二项 Second item
+>
+> > 嵌套引用 Nested quote：引用中的引用。
 
 > [!NOTE]
 > 提示 Note：中文和 English 混排的提示。
+>
+> - 提示里的列表 A list inside an alert
+> - 第二项，带 \`code\`
 
 > [!TIP]
 > 技巧 Tip：按 \`Cmd + /\` 打开命令面板。
@@ -103,6 +126,15 @@ export function isBlocked(bytes: number) {
 
 \`\`\`bash
 pnpm install && bun run dev
+# 一行很长的命令，用来观察代码块的横向滚动 A very long line to check horizontal scrolling in code blocks
+bunx vitest run --silent='passed-only' src/plugins/common/react/__tests__/documentLayout.test.ts src/plugins/table src/plugins/virtualization
+\`\`\`
+
+\`\`\`mermaid
+flowchart LR
+  A[编辑器 Editor] --> B{超过 512 KiB?}
+  B -- 否 No --> C[保存 Save]
+  B -- 是 Yes --> D[提醒 Warn]
 \`\`\`
 
 ## 表格 Tables
@@ -112,6 +144,16 @@ pnpm install && bun run dev
 | 免费版 Free | 512 KiB | 0.00 | 超过 110% 后不能再变大 |
 | Pro | 8 MiB | 120.00 | 适合长文档 long documents，以及一段很长的说明，用来观察单元格里的换行 |
 | Max | 10 MiB | 3,480.00 | — |
+
+| 格式 Format | 居中 Center | 示例 Example |
+| :--- | :---: | :--- |
+| 行内代码 | \`code\` | \`useState\` 管理状态 |
+| 链接与粗体 | [LobeHub](https://lobehub.com) | **粗体 Bold** 和 *斜体* |
+| 公式 | $a^2+b^2=c^2$ | 勾股定理 Pythagoras |
+
+| 一 | 二 | 三 | 四 | 五 | 六 | 七 | 八 | 九 | 十 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 很宽的表格 Wide table | 第二列 Column two | 第三列 Column three | 第四列 Column four | 第五列 Column five | 第六列 Column six | 第七列 Column seven | 第八列 Column eight | 第九列 Column nine | 第十列 Column ten |
 
 ## 公式 Math
 
@@ -127,9 +169,27 @@ $$
 
 ## 图片与视频 Image and video
 
+行内图片 Inline image ![图标 icon](https://lobehub.com/favicon.ico) 和文字在同一行。
+
 ![葡萄柚切片 Grapefruit](https://interactive-examples.mdn.mozilla.net/media/cc0-images/grapefruit-slice-332-332.jpg "图片说明 Image caption")
 
 <video src="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4" title="视频说明 Video caption" style="width: 75%" controls></video>
+
+## 链接卡片 Link cards
+
+行内链接卡片 Inline card：{{link-card:lobe-editor}}，和文字在同一行。
+
+{{link-block-card:https://lobehub.com|LobeHub|面向团队的 AI 工作空间 An AI workspace for teams}}
+
+{{link-iframe:https://example.com|Example Domain}}
+
+## AI 修改 Agent edits
+
+这一段会被 AI 改写。This paragraph is rewritten by the agent.
+
+这一段会被 AI 删除。This paragraph is removed by the agent.
+
+AI 会在这一段后面插入新内容。The agent inserts a paragraph after this one.
 
 ## 折叠块 Collapsible
 
@@ -164,35 +224,109 @@ export const repeatLongform = (copies: number) =>
   ).join('\n');
 
 const SAMPLE_FILE_URL = 'https://lobehub.com/typography.pdf';
+const SAMPLE_CARD_URL = 'https://github.com/lobehub/lobe-editor';
 
-const PLACEHOLDER = /\{\{(mention|file):([^}]+)\}\}/;
+const INLINE_PLACEHOLDER = /\{\{(mention|file|link-card):([^}]+)\}\}/;
+const BLOCK_PLACEHOLDER = /^\{\{(link-block-card|link-iframe):([^}]+)\}\}$/;
 
-const $replaceIn = (node: LexicalNode) => {
+const $inlineNode = (kind: string, value: string): LexicalNode => {
+  const [first, second] = value.split('|');
+  switch (kind) {
+    case 'mention': {
+      return $createMentionNode(first);
+    }
+    case 'file': {
+      return $createFileNode(first, SAMPLE_FILE_URL, Number(second), 'uploaded');
+    }
+    default: {
+      return $createLinkCardNode({ title: first, url: SAMPLE_CARD_URL });
+    }
+  }
+};
+
+const $replaceInline = (node: LexicalNode) => {
   if ($isElementNode(node)) {
-    for (const child of node.getChildren()) $replaceIn(child);
+    for (const child of node.getChildren()) $replaceInline(child);
     return;
   }
   if (!$isTextNode(node)) return;
 
   let text = node;
-  let match = PLACEHOLDER.exec(text.getTextContent());
+  let match = INLINE_PLACEHOLDER.exec(text.getTextContent());
   while (match) {
     const [whole, kind, value] = match;
     const parts = text.splitText(match.index, match.index + whole.length);
     const target = match.index === 0 ? parts[0] : parts[1];
     const rest = match.index === 0 ? parts[1] : parts[2];
-    if (kind === 'mention') {
-      target.replace($createMentionNode(value));
-    } else {
-      const [name, size] = value.split('|');
-      target.replace($createFileNode(name, SAMPLE_FILE_URL, Number(size), 'uploaded'));
-    }
+    target.replace($inlineNode(kind, value));
     if (!rest) break;
     text = rest;
-    match = PLACEHOLDER.exec(text.getTextContent());
+    match = INLINE_PLACEHOLDER.exec(text.getTextContent());
   }
 };
 
-/** Turns the `{{mention:…}}` and `{{file:…}}` placeholders into nodes. */
-export const replaceInlinePlaceholders = (editor: LexicalEditor) =>
-  editor.update(() => $replaceIn($getRoot()), { discrete: true });
+const $replaceBlocks = () => {
+  for (const block of $getRoot().getChildren()) {
+    const match = BLOCK_PLACEHOLDER.exec(block.getTextContent().trim());
+    if (!match) continue;
+    const [, kind, value] = match;
+    const [url, title, description] = value.split('|');
+    block.replace(
+      kind === 'link-iframe'
+        ? $createLinkIframeNode({ src: url, title, url })
+        : $createLinkBlockCardNode({ description, title, url }),
+    );
+  }
+};
+
+const EDIT_MARKERS = {
+  insertAfter: 'AI 会在这一段后面插入新内容。',
+  remove: '这一段会被 AI 删除。',
+  rewrite: '这一段会被 AI 改写。',
+};
+
+/** Ids of the paragraphs the sample's pending agent edits act on, by the text they start with. */
+const $editTargets = () => {
+  const targets: Partial<Record<keyof typeof EDIT_MARKERS, string>> = {};
+  for (const block of $getRoot().getChildren()) {
+    const text = block.getTextContent();
+    for (const [edit, marker] of Object.entries(EDIT_MARKERS)) {
+      const id = $getNodeId(block);
+      if (id && text.startsWith(marker)) targets[edit as keyof typeof EDIT_MARKERS] ??= id;
+    }
+  }
+  return targets;
+};
+
+/**
+ * Turns the placeholders into nodes and leaves three agent edits pending review (a rewrite, a
+ * removal and an insertion), the way a page looks while the agent's changes wait for approval.
+ * Runs once per document: it does nothing when no placeholder is left.
+ */
+export const prepareLongformSample = (editor: LexicalEditor) => {
+  const pending = editor.getEditorState().read(() => $getRoot().getTextContent().includes('{{'));
+  if (!pending) return;
+
+  editor.update(
+    () => {
+      $replaceInline($getRoot());
+      $replaceBlocks();
+    },
+    { discrete: true },
+  );
+
+  const targets = editor.getEditorState().read($editTargets);
+  if (targets.rewrite)
+    editor.dispatchCommand(LITEXML_APPLY_COMMAND, {
+      delay: true,
+      litexml: `<p id="${targets.rewrite}">AI 改写后的段落，措辞更简洁。The agent's rewrite, shorter.</p>`,
+    });
+  if (targets.remove)
+    editor.dispatchCommand(LITEXML_REMOVE_COMMAND, { delay: true, id: targets.remove });
+  if (targets.insertAfter)
+    editor.dispatchCommand(LITEXML_INSERT_COMMAND, {
+      afterId: targets.insertAfter,
+      delay: true,
+      litexml: '<p>AI 新增的一段。A paragraph the agent added.</p>',
+    });
+};
