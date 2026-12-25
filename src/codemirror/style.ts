@@ -1,5 +1,7 @@
 import { createStaticStyles } from '@lobehub/ui';
 
+import { inDocumentLayout } from '@/plugins/common/react/documentScope';
+
 export const styles = createStaticStyles(
   ({ css, cssVar }) => css`
     cursor: pointer;
@@ -119,6 +121,10 @@ export const styles = createStaticStyles(
         opacity: 1;
         filter: grayscale(0);
       }
+    }
+
+    ${inDocumentLayout()} {
+      margin-block: var(--lobe-markdown-paragraph-gap);
     }
   `,
 );

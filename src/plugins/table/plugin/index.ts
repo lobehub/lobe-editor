@@ -32,7 +32,7 @@ import {
   registerTableColumnAlignDOM,
 } from './column-align';
 import { registerTableControllerMenu } from './controller-menu';
-import { isRemovedTableRowDiff, tableCellProcessor } from './helpers';
+import { isRemovedTableRowDiff, markMarkdownHeaderRow, tableCellProcessor } from './helpers';
 import { registerTableLayout } from './layout';
 import { registerSingleCellTablePaste } from './single-cell-paste';
 
@@ -282,6 +282,8 @@ export const TablePlugin: IEditorPluginConstructor<TablePluginOptions> = class
     });
 
     markdownService.registerMarkdownReader('table', (node, children) => {
+      // A GFM table's first row (above the delimiter row) is always its header.
+      markMarkdownHeaderRow(children[0]);
       return INodeHelper.createElementNode('table', {
         ...readMarkdownColumnAligns(node.align),
         children,

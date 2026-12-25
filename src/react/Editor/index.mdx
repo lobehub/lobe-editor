@@ -6,8 +6,10 @@ category: Playground
 
 import DemoCollaboration from './demos/collaboration.tsx?demo';
 import DemoDisableMarkdown from './demos/disableMarkdown.tsx?demo';
+import DemoDocumentTypography from './demos/documentTypography.tsx?demo';
 import DemoEditable from './demos/editable.tsx?demo';
 import DemoIndex from './demos/index.tsx?demo';
+import DemoLongform from './demos/longform.tsx?demo';
 import DemoPasteAsPlainText from './demos/pasteAsPlainText.tsx?demo';
 
 ## Introduction
@@ -26,6 +28,20 @@ Editor is a powerful and extensible rich text editor component designed for mode
 ## Basic Usage
 
 <Demo editable={false} of={DemoIndex} isolated layout="bare" />
+
+## Document Typography
+
+With the default `variant`, the editor picks its document layout from its own width, so a host does not pass anything. At 560px and wider it uses the **article** layout (16px / 1.75 body, headings 30 / 24 / 20 / 18 / 16 / 16px); narrower editors, such as side panels and modals, use the **panel** layout (14px / 1.75 body, headings 24 / 20 / 17 / 16 / 14 / 14px). 560px keeps a page at reading size when a side panel takes part of its 720px column. On a phone-width viewport (640px or less) the editor is the page, so it uses the article layout whatever its own width. No heading is smaller than the body text, and heading line heights stay at 1.35 or more, because a Chinese, Japanese or Korean glyph fills its whole em box. Headings get more space above than below and the block after a heading starts flush; a heading right after another heading keeps a 0.9em gap. H1 and H2 are tracked slightly tighter, except in `:lang(zh)`, `:lang(ja)` and `:lang(ko)` content. Quotes and alerts use a 2px bar without a tint, `---` is a short centred rule, and tables use 0.875em tabular numbers with the header row at the cells' size. `LexicalRenderer` uses the same layouts. `variant="chat"` keeps the compact chat layout.
+
+`theme.fontSize` and `theme.lineHeight` (or `style.fontSize` and `style.lineHeight` on the editor) override both layouts; `theme.headerMultiple` only affects the chat variant.
+
+<Demo editable={false} of={DemoDocumentTypography} isolated layout="bare" />
+
+### Long-form sample
+
+One page with every block and inline node: headings H1–H6 (one with inline code and a link, one that wraps), inline formatting, mentions, a file, inline and block math, a footnote, Chinese and English punctuation, nested bullet, ordered and task lists, quotes with a list and a nested quote, the five alert types (one with a list), code blocks (a long line and Mermaid), tables (rich cells, a centred column, ten columns), a chart, block and inline images, a video, inline and block link cards, an embedded page, agent edits waiting for review (a rewrite, a removal and an insertion), a collapsible block, an English-only section and a rule. The text is Chinese with English terms, numbers and units, with and without spaces between them, to check mixed-script typography. Switch the width to see the article layout at 1000px and 650px and the panel layout at 480px. The sample is exported from `demos/longform/sample.ts`, and the virtualization demo repeats it for a document that needs the virtualized surface.
+
+<Demo editable={false} of={DemoLongform} isolated layout="bare" />
 
 ## Disable Markdown Formatting
 
@@ -91,7 +107,7 @@ Force all pasted content to be inserted as plain text, stripping any rich text f
 | slashPlacement | Force slash menu placement, skipping auto-flip detection | `'bottom' \| 'top'` | - |
 | style | Custom inline styles | `CSSProperties` | - |
 | type | Content format type | `string` | `'json'` |
-| variant | Editor variant style | `'default' \| 'chat'` | - |
+| variant | `'default'`: document layout chosen by the editor's width (article from 560px or on a viewport of 640px or less, panel otherwise); `'chat'`: compact chat layout | `'default' \| 'chat'` | `'default'` |
 
 ### EditorPlugin
 

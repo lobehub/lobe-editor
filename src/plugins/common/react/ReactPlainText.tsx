@@ -21,6 +21,8 @@ import { useDecorators } from '@/editor-kernel/react/useDecorators';
 import { MarkdownPlugin } from '@/plugins/markdown/plugin';
 
 import { CommonPlugin } from '../plugin';
+import { getCommonCSSVariables } from './cssVariables';
+import { getEditorVariantAttribute } from './documentScope';
 import HeadingActions from './HeadingActions';
 import Placeholder from './Placeholder';
 import { getMarkdownThemeStyles, styles } from './style';
@@ -59,25 +61,29 @@ const ReactPlainText = memo<ReactPlainTextProps>(
     const isChat = variant === 'chat';
     const headingAnchor = enableHeadingAnchor ?? !isChat;
     const headingFold = enableHeadingFold ?? !isChat;
-    const {
-      fontSize = isChat ? 14 : 16,
-      headerMultiple = isChat ? 0.25 : 0.6,
-      lineHeight = isChat ? 1.4 : 1.6,
-      marginMultiple = isChat ? 1 : 2,
-      ...restTheme
-    } = theme;
+    const { fontSize, headerMultiple, lineHeight, marginMultiple, ...restTheme } = theme;
     const editorContainerRef = useRef<HTMLDivElement>(null);
     const [editor] = useLexicalComposerContext();
     const decorators = useDecorators(editor, LexicalErrorBoundary);
 
-    const cssVariables = useMemo<Record<string, string>>(
-      () => ({
-        '--common-font-size': `${fontSize}px`,
-        '--common-header-multiple': String(headerMultiple),
-        '--common-line-height': String(lineHeight),
-        '--common-margin-multiple': String(marginMultiple),
-      }),
-      [fontSize, headerMultiple, marginMultiple, lineHeight],
+    const styleFontSize = style?.fontSize;
+    const styleLineHeight = style?.lineHeight;
+    const cssVariables = useMemo(
+      () =>
+        getCommonCSSVariables(
+          variant,
+          { fontSize, headerMultiple, lineHeight, marginMultiple },
+          { fontSize: styleFontSize, lineHeight: styleLineHeight },
+        ),
+      [
+        variant,
+        fontSize,
+        headerMultiple,
+        marginMultiple,
+        lineHeight,
+        styleFontSize,
+        styleLineHeight,
+      ],
     );
 
     const computedThemeStyles = useMemo(
@@ -243,7 +249,8 @@ const ReactPlainText = memo<ReactPlainTextProps>(
 
     return (
       <div
-        className={cx(styles.root, styles.variant, className)}
+        className={cx(styles.root, isChat ? styles.variant : styles.documentVariant, className)}
+        data-lobe-editor-variant={getEditorVariantAttribute(variant)}
         style={{
           ...cssVariables,
           ...style,
