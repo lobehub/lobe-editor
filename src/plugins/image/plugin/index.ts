@@ -13,6 +13,14 @@ import { INSERT_IMAGE_COMMAND, registerImageCommand, registerImageEnterDelete } 
 import { $isBlockImageNode, BlockImageNode } from '../node/block-image-node';
 import { $isImageNode, ImageNode } from '../node/image-node';
 
+/** Text or an inline node other than an image: what makes a paragraph a line of text. */
+const hasLineContent = (child: INode) =>
+  child.type === 'text'
+    ? ((child as { text?: string }).text ?? '').trim() !== ''
+    : child.type !== BlockImageNode.getType() &&
+      child.type !== ImageNode.getType() &&
+      child.type !== 'linebreak';
+
 function toMarkdownImage(node: ImageNode | BlockImageNode) {
   if (!node.caption) return `![${node.altText}](${node.src})`;
   const title = node.caption.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
@@ -271,7 +279,17 @@ export const ImagePlugin: IEditorPluginConstructor<ImagePluginOptions> = class
           ) {
             return node.children[0];
           }
-          node.children = node.children.map((child) => {
+          // An image inside a line of text stays in that line: as a block it would split the
+          // paragraph around it.
+          const children: INode[] =
+            node.type === 'paragraph' && node.children.some(hasLineContent)
+              ? node.children.map((child: INode) =>
+                  child.type === BlockImageNode.getType()
+                    ? { ...child, type: ImageNode.getType() }
+                    : child,
+                )
+              : node.children;
+          node.children = children.map((child) => {
             return loopNodes(child);
           });
         }
