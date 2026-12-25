@@ -85,6 +85,13 @@ export default {
     preview: 'Preview',
     uploading: 'Uploading file...',
   },
+  find: {
+    close: 'Close',
+    next: 'Next match',
+    noResults: 'No results',
+    placeholder: 'Find in document',
+    prev: 'Previous match',
+  },
   heading: {
     copyLink: 'Copy link to heading',
     copyLinkSuccess: 'Heading link copied',

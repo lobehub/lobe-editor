@@ -4,6 +4,7 @@ import {
   ReactCodemirrorPlugin,
   ReactCodePlugin,
   ReactCollapsiblePlugin,
+  ReactDocumentFindPlugin,
   ReactEditor,
   ReactFilePlugin,
   ReactFootnotePlugin,
@@ -112,6 +113,7 @@ export default () => {
         <Text data-testid={'longform-virtual-count'} type={'secondary'}>
           {`Mounted blocks: ${mounted} / ${total}`}
         </Text>
+        <Text type={'secondary'}>{'⌘F / Ctrl+F: find across all blocks'}</Text>
       </Flexbox>
       <div
         data-testid={'longform-virtual-scroll'}
@@ -141,6 +143,7 @@ export default () => {
             scrollContainer={scrollRef}
             type={'markdown'}
           />
+          <ReactDocumentFindPlugin container={scrollRef} />
         </ReactEditor>
       </div>
     </Flexbox>

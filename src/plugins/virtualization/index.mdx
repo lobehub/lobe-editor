@@ -52,7 +52,16 @@ const virtual = shouldVirtualize(editorData);
 
 ## Find
 
-`createDocumentFind(lexicalEditor)` / `useDocumentFind(lexicalEditor, active)` search the document state, so blocks that are not mounted are counted too. Matches in mounted blocks are painted with CSS Custom Highlights `lobe-editor-find` and `lobe-editor-find-current`; moving to a match reveals its block.
+The browser's find (Cmd+F / Ctrl+F) only sees the blocks that are mounted. Add `ReactDocumentFindPlugin` inside `ReactEditor` to take the shortcut and show the editor's own find bar instead: it counts matches over the whole document, steps through them with Enter / Shift+Enter (or the arrows), reveals the block of each, and closes on Escape, keeping the query for the next Cmd+F. The shortcut is taken when it is pressed inside `container` (the element the document scrolls in) or with nothing focused; a field elsewhere on the page keeps it. Pass `shortcut={false}` to open nothing, and `inset` to keep the bar and the matches clear of a sticky header.
+
+```tsx
+<ReactEditor editor={editor}>
+  <ReactVirtualizedPlainText content={content} scrollContainer={scrollRef} />
+  <ReactDocumentFindPlugin container={scrollRef} />
+</ReactEditor>
+```
+
+`createDocumentFind(lexicalEditor)` / `useDocumentFind(lexicalEditor, active)` are the engine underneath, for a host that draws its own bar. They search the document state, so blocks that are not mounted are counted too. Matches in mounted blocks are painted with CSS Custom Highlights `lobe-editor-find` and `lobe-editor-find-current`; moving to a match reveals its block.
 
 ## APIs
 
