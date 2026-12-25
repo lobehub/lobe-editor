@@ -15,6 +15,7 @@ import type { IEditor } from '@/types';
 import type { EditorVirtualizationOptions } from '../types';
 import type { SerializedBlock } from '../utils/serialize';
 import { type DocumentRow, VirtualDocument } from './document';
+import { relayDocumentServices } from './document-services';
 import {
   type BlockMetrics,
   estimateHeight,
@@ -45,6 +46,8 @@ export interface Island {
   ids: string[];
   /** The island editor: a lobe-editor Kernel with the document editor's plugins. */
   kernel: IEditor;
+  /** Stops reading the document editor's services (see `relayDocumentServices`). */
+  release?: () => void;
 }
 
 /** An unbound island holds one empty paragraph: Lexical rejects an empty root. */
@@ -296,6 +299,7 @@ export class EditorRecycler {
     this.islands.delete(id);
     this.preserve.forget(id);
     if (!island) return;
+    island.release?.();
     try {
       island.kernel.destroy();
     } catch {
@@ -318,6 +322,8 @@ export class EditorRecycler {
     const editor = island.kernel.getLexicalEditor();
     const row = this.rows[slot.index];
     if (!editor || !row) return;
+    // The island's editor exists from its first bind on.
+    island.release ??= relayDocumentServices(this, island);
     const rebound = island.generation !== slot.generation;
     const data = JSON.stringify([row.data]);
     if (!rebound && data === island.data) return;
