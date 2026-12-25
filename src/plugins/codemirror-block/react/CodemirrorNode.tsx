@@ -16,6 +16,7 @@ import { SELECT_AFTER_CODEMIRROR_COMMAND, SELECT_BEFORE_CODEMIRROR_COMMAND } fro
 import { loadCodeMirror } from '../lib';
 import type { CodeMirrorNode } from '../node/CodeMirrorNode';
 import MermaidPreview from './MermaidPreview';
+import { opensOnPreview } from './preview';
 import { useCodemirrorEditLock } from './useCodemirrorEditLock';
 
 interface ReactCodemirrorNodeProps {
@@ -43,7 +44,7 @@ const ReactCodemirrorNode: FC<ReactCodemirrorNodeProps> = ({ node, className, ed
     node.options.lineNumbers ?? false,
   );
   const [expand, setExpand] = useState<boolean>(true);
-  const [preview, setPreview] = useState<boolean>(false);
+  const [preview, setPreview] = useState<boolean>(() => opensOnPreview(node.lang, node.code));
   const [code, setCode] = useState<string>(node.code);
   const { acquireLock, isLockedByRemote, lockOwnerName, releaseLock } = useCodemirrorEditLock(
     node.getKey(),
