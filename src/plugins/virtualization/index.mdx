@@ -6,6 +6,7 @@ status: experimental
 ---
 
 import DemoIndex from './demos/index.tsx?demo';
+import DemoLongform from './demos/longform.tsx?demo';
 
 ## Introduction
 
@@ -20,6 +21,12 @@ This release is **read-only**. Editing, collaboration and comments on a virtuali
 A 2000-block document. The counter shows how many blocks are in the page while you scroll.
 
 <Demo isolated layout="bare" of={DemoIndex} />
+
+### Long-form sample
+
+The Editor docs' long-form sample, repeated 60 times: about 3,000 top-level blocks with every block and inline node (headings, lists, quotes, alerts, code, tables, math, charts, images, video, collapsible blocks, mentions, files and footnotes) in Chinese with English terms. Use it to check that typography, decorators and the spacing between blocks match the standard surface while rows mount and unmount.
+
+<Demo isolated layout="bare" of={DemoLongform} />
 
 ```tsx
 import { ReactEditor, ReactVirtualizedPlainText, shouldVirtualize } from '@lobehub/editor';
