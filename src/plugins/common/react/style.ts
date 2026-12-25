@@ -244,7 +244,7 @@ export const styles = createStaticStyles(({ css, cssVar }) => {
   /*
    * Document layouts (every variant but chat). The root is a size container; its
    * direct children (content, placeholder) take the panel values, switched to
-   * article from a 720px container or on a phone-width viewport
+   * article from a 560px container or on a phone-width viewport
    * (see documentLayout.ts). Host overrides arrive as --common-*.
    * Element rules carry G (OUTSIDE_NESTED_CHAT) so a chat editor nested in a
    * document keeps its own look.

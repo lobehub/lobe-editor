@@ -16,7 +16,7 @@ import { useState } from 'react';
 
 const content = `# Document typography
 
-The default variant picks one of two document layouts from the width of the editor itself. At 720px and wider it uses the **article** layout: 16px body text on a 1.75 line height. Narrower editors, such as a side panel, use the **panel** layout with 14px body text.
+The default variant picks one of two document layouts from the width of the editor itself. At 560px and wider it uses the **article** layout: 16px body text on a 1.75 line height. Narrower editors, such as a side panel, use the **panel** layout with 14px body text.
 
 ## Headings use their own scale
 
@@ -49,7 +49,7 @@ Paragraphs are separated by 1.25em in the article layout. Inline \`code\`, [link
 #### Fourth level
 
 \`\`\`ts
-const layout = width >= 720 ? 'article' : 'panel';
+const layout = width >= 560 ? 'article' : 'panel';
 \`\`\`
 `;
 
