@@ -9,11 +9,11 @@ import {
 } from '../documentLayout';
 
 describe('document layout mapping', () => {
-  it('uses article from a 720px container or on a phone-width viewport', () => {
-    expect(DOCUMENT_ARTICLE_MIN_WIDTH).toBe(720);
+  it('uses article from a 560px container or on a phone-width viewport', () => {
+    expect(DOCUMENT_ARTICLE_MIN_WIDTH).toBe(560);
     expect(DOCUMENT_PHONE_MAX_WIDTH).toBe(640);
     expect(ARTICLE_LAYOUT_QUERIES).toEqual([
-      '@container lobe-editor-document (min-width: 720px)',
+      '@container lobe-editor-document (min-width: 560px)',
       '@media (max-width: 640px)',
     ]);
   });
@@ -29,6 +29,20 @@ describe('document layout mapping', () => {
     expect(panel).toMatch(/h1[^{]* {[^}]*font-size: 1\.7143em;/);
     for (const css of [article, panel]) {
       expect(css).toContain('--lobe-markdown-line-height: var(--common-line-height, 1.75);');
+    }
+  });
+
+  it('keeps headings at CJK-safe line heights and never smaller than the body', () => {
+    for (const layout of ['article', 'panel'] as const) {
+      const css = getDocumentLayoutCss(layout);
+      const headings = [
+        ...css.matchAll(/h(\d)[^{]* {[^}]*font-size: ([\d.]+)em;[^}]*line-height: ([\d.]+);/g),
+      ];
+      expect(headings).toHaveLength(6);
+      for (const [, , size, lineHeight] of headings) {
+        expect(Number(size)).toBeGreaterThanOrEqual(1);
+        expect(Number(lineHeight)).toBeGreaterThanOrEqual(1.35);
+      }
     }
   });
 

@@ -271,11 +271,18 @@ export const styles = createStaticStyles(({ css, cssVar }) => {
 
     h1${G} {
       font-weight: 700;
-      letter-spacing: -0.015em;
     }
 
     h2${G} {
       font-weight: 650;
+    }
+
+    /* Tight tracking suits large Latin type; CJK headings keep solid setting. */
+    h1${G}:not(:lang(zh), :lang(ja), :lang(ko)) {
+      letter-spacing: -0.015em;
+    }
+
+    h2${G}:not(:lang(zh), :lang(ja), :lang(ko)) {
       letter-spacing: -0.01em;
     }
 
@@ -342,12 +349,26 @@ export const styles = createStaticStyles(({ css, cssVar }) => {
   const documentAfterHeading = css`
     &
       :is(h1, h2, h3, h4, h5, h6)
-      + :not(:first-child)${G},
+      + :not(:first-child, h1, h2, h3, h4, h5, h6)${G},
       &
       :is(h1, h2, h3, h4, h5, h6)
       + *
       > :first-child${G} {
       margin-block-start: 0;
+    }
+  `;
+
+  /* A heading right after another keeps a reduced gap instead of starting flush. */
+  const documentHeadingAfterHeading = css`
+    & :is(h1, h2, h3, h4, h5, h6) + :is(h1, h2, h3, h4, h5, h6)${G} {
+      margin-block-start: 0.9em;
+    }
+  `;
+
+  /* Browsers add CJK–Latin spacing on their own (text-autospace); a wide margin doubles it. */
+  const documentCode = css`
+    .editor_code${G} {
+      margin-inline: 0.1em;
     }
   `;
 
@@ -367,7 +388,9 @@ export const styles = createStaticStyles(({ css, cssVar }) => {
       documentP,
       documentBlockquote,
       code,
+      documentCode,
       documentAfterHeading,
+      documentHeadingAfterHeading,
     ),
     editorContent,
     header,

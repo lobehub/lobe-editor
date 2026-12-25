@@ -3,7 +3,7 @@ import { OUTSIDE_NESTED_CHAT } from './documentScope';
 /** Container name of a document-layout editor root. */
 export const DOCUMENT_CONTAINER_NAME = 'lobe-editor-document';
 /** Content width (px) from which a document editor uses the article layout. */
-export const DOCUMENT_ARTICLE_MIN_WIDTH = 720;
+export const DOCUMENT_ARTICLE_MIN_WIDTH = 560;
 /**
  * Viewport width (px) up to which a document editor uses the article layout
  * whatever its own width: on a phone the editor is the page, so it reads as an
@@ -35,17 +35,20 @@ interface LayoutValues {
   paragraphGap: string;
 }
 
-// article: haklex (16px body, 30 / 24 / 20px). panel: ryugi (14px body, 24 / 20 / 17 / 14px).
+// article: haklex (16px body, 30 / 24 / 20 / 18px). panel: ryugi (14px body, 24 / 20 / 17 / 16px).
+// Headings stay at 1.35+ line height: a CJK glyph fills its em box, so a wrapped
+// Chinese heading needs more gap than a Latin one. H5 and H6 never drop below
+// the body size; H6 is told apart by colour.
 const LAYOUTS: Record<DocumentLayout, LayoutValues> = {
   article: {
     fontSize: 16,
     headings: [
-      { fontSize: '1.875em', lineHeight: 1.2667, marginBottom: '0.6em', marginTop: 2.5 },
-      { fontSize: '1.5em', lineHeight: 1.3333, marginBottom: '0.5em', marginTop: 2.2 },
+      { fontSize: '1.875em', lineHeight: 1.35, marginBottom: '0.6em', marginTop: 2.5 },
+      { fontSize: '1.5em', lineHeight: 1.4, marginBottom: '0.5em', marginTop: 2.2 },
       { fontSize: '1.25em', lineHeight: 1.4, marginBottom: '0.4em', marginTop: 2 },
-      { fontSize: '1.0625em', lineHeight: 1.5294, marginBottom: '0.35em', marginTop: 1.8 },
-      { fontSize: '1em', lineHeight: 1.35, marginBottom: '0.3em', marginTop: 1.8 },
-      { fontSize: '0.875em', lineHeight: 1.35, marginBottom: '0.25em', marginTop: 1.8 },
+      { fontSize: '1.125em', lineHeight: 1.45, marginBottom: '0.35em', marginTop: 1.8 },
+      { fontSize: '1em', lineHeight: 1.5, marginBottom: '0.3em', marginTop: 1.8 },
+      { fontSize: '1em', lineHeight: 1.5, marginBottom: '0.3em', marginTop: 1.8 },
     ],
     paragraphGap: '1.25em',
   },
@@ -55,7 +58,7 @@ const LAYOUTS: Record<DocumentLayout, LayoutValues> = {
       { fontSize: '1.7143em', lineHeight: 1.35, marginBottom: '0.5em', marginTop: 2.5714 },
       { fontSize: '1.4286em', lineHeight: 1.4, marginBottom: '0.5em', marginTop: 2.5714 },
       { fontSize: '1.2143em', lineHeight: 1.45, marginBottom: '0.3529em', marginTop: 1.7143 },
-      { fontSize: '1em', lineHeight: 1.5, marginBottom: '0.4286em', marginTop: 1.4286 },
+      { fontSize: '1.1429em', lineHeight: 1.5, marginBottom: '0.4286em', marginTop: 1.4286 },
       { fontSize: '1em', lineHeight: 1.5, marginBottom: '0.4286em', marginTop: 1.4286 },
       { fontSize: '1em', lineHeight: 1.5, marginBottom: '0.4286em', marginTop: 1.4286 },
     ],
