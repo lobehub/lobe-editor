@@ -2,6 +2,37 @@
 
 # Changelog
 
+## [Version&nbsp;7.5.0](https://github.com/lobehub/lobe-editor/compare/v7.4.5...v7.5.0)
+<sup>Released on **2026-12-25**</sup>
+
+
+#### ✨ Features
+
+- **virtualization**: Read-only virtualized surface for long documents.
+
+
+<br/>
+
+
+
+<details>
+<summary><kbd>Improvements and Fixes</kbd></summary>
+
+
+
+#### What's improved
+
+* **virtualization**: Read-only virtualized surface for long documents, closes [#261](https://github.com/lobehub/lobe-editor/issues/261) ([71852b1](https://github.com/lobehub/lobe-editor/commit/71852b1))
+
+</details>
+
+
+<div align="right">
+
+[![](https://img.shields.io/badge/-BACK_TO_TOP-151515?style=flat-square)](#readme-top)
+
+</div>
+
 ### [Version&nbsp;7.4.5](https://github.com/lobehub/lobe-editor/compare/v7.4.4...v7.4.5)
 <sup>Released on **2026-12-25**</sup>
 
