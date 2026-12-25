@@ -2,6 +2,37 @@
 
 # Changelog
 
+### [Version&nbsp;7.4.3](https://github.com/lobehub/lobe-editor/compare/v7.4.2...v7.4.3)
+<sup>Released on **2026-12-25**</sup>
+
+
+#### 🐛 Bug Fixes
+
+- **editor**: Inline images in text, block card icon, embed spacing and Mermaid opening on its diagram.
+
+
+<br/>
+
+
+
+<details>
+<summary><kbd>Improvements and Fixes</kbd></summary>
+
+
+
+#### What's fixed
+
+* **editor**: Inline images in text, block card icon, embed spacing and Mermaid opening on its diagram, closes [#265](https://github.com/lobehub/lobe-editor/issues/265) ([cea3670](https://github.com/lobehub/lobe-editor/commit/cea3670))
+
+</details>
+
+
+<div align="right">
+
+[![](https://img.shields.io/badge/-BACK_TO_TOP-151515?style=flat-square)](#readme-top)
+
+</div>
+
 ### [Version&nbsp;7.4.2](https://github.com/lobehub/lobe-editor/compare/v7.4.1...v7.4.2)
 <sup>Released on **2026-12-24**</sup>
 
