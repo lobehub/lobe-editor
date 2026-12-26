@@ -2,6 +2,37 @@
 
 # Changelog
 
+### [Version&nbsp;7.5.2](https://github.com/lobehub/lobe-editor/compare/v7.5.1...v7.5.2)
+<sup>Released on **2026-12-26**</sup>
+
+
+#### 💄 Styles
+
+- **editor**: Article layout on ryugi's document type.
+
+
+<br/>
+
+
+
+<details>
+<summary><kbd>Improvements and Fixes</kbd></summary>
+
+
+
+#### Styles
+
+* **editor**: Article layout on ryugi's document type ([d95d3ea](https://github.com/lobehub/lobe-editor/commit/d95d3ea))
+
+</details>
+
+
+<div align="right">
+
+[![](https://img.shields.io/badge/-BACK_TO_TOP-151515?style=flat-square)](#readme-top)
+
+</div>
+
 ### [Version&nbsp;7.5.1](https://github.com/lobehub/lobe-editor/compare/v7.5.0...v7.5.1)
 <sup>Released on **2026-12-26**</sup>
 
