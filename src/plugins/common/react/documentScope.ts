@@ -63,7 +63,7 @@ const HEADINGS = ':is(h1, h2, h3, h4, h5, h6)';
 /**
  * The block right after a heading, and that block's first child (a decorator's inner element, a
  * list's first item), also inside virtualized islands. A heading after a heading is left out: it
- * keeps a gap of its own (`headingAfterHeading`).
+ * keeps its own space above.
  */
 export const afterHeading = (prefix = '', suffix = '') =>
   [
@@ -71,11 +71,4 @@ export const afterHeading = (prefix = '', suffix = '') =>
     `${prefix}${HEADINGS} + * > :first-child${suffix}`,
     `${prefix}${ISLAND_CONTENT_SELECTOR} > [data-after-heading]:not(${HEADINGS})${suffix}`,
     `${prefix}${ISLAND_CONTENT_SELECTOR} > [data-after-heading] > :first-child${suffix}`,
-  ].join(', ');
-
-/** A heading right after another heading, also inside virtualized islands. */
-export const headingAfterHeading = (prefix = '', suffix = '') =>
-  [
-    `${prefix}${HEADINGS} + ${HEADINGS}${suffix}`,
-    `${prefix}${ISLAND_CONTENT_SELECTOR} > ${HEADINGS}[data-after-heading]${suffix}`,
   ].join(', ');

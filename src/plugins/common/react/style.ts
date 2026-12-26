@@ -6,7 +6,6 @@ import {
   afterHeading,
   documentFirstChild,
   documentLastChild,
-  headingAfterHeading,
   OUTSIDE_NESTED_CHAT as G,
 } from './documentScope';
 import { styles as placeholderStyles } from './Placeholder/style';
@@ -279,10 +278,6 @@ export const styles = createStaticStyles(({ css, cssVar }) => {
       font-weight: 700;
     }
 
-    h2${G} {
-      font-weight: 650;
-    }
-
     /* Tight tracking suits large Latin type; CJK headings keep solid setting. */
     h1${G}:not(:lang(zh), :lang(ja), :lang(ko)) {
       letter-spacing: -0.015em;
@@ -358,13 +353,6 @@ export const styles = createStaticStyles(({ css, cssVar }) => {
     }
   `;
 
-  /* A heading right after another keeps a reduced gap instead of starting flush. */
-  const documentHeadingAfterHeading = css`
-    ${headingAfterHeading('& ', G)} {
-      margin-block-start: 0.9em;
-    }
-  `;
-
   /* Browsers add CJK–Latin spacing on their own (text-autospace); a wide margin doubles it. */
   const documentCode = css`
     .editor_code${G} {
@@ -390,7 +378,6 @@ export const styles = createStaticStyles(({ css, cssVar }) => {
       code,
       documentCode,
       documentAfterHeading,
-      documentHeadingAfterHeading,
     ),
     editorContent,
     header,

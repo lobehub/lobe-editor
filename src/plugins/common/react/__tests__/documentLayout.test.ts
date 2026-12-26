@@ -22,9 +22,11 @@ describe('document layout mapping', () => {
     const article = getDocumentLayoutCss('article');
     const panel = getDocumentLayoutCss('panel');
 
-    expect(article).toContain('--lobe-markdown-font-size: var(--common-font-size, 16px);');
-    expect(article).toContain('--lobe-markdown-paragraph-gap: 1.25em;');
-    expect(article).toMatch(/h1[^{]* {[^}]*font-size: 1\.875em;/);
+    expect(article).toContain('--lobe-markdown-font-size: var(--common-font-size, 14px);');
+    expect(article).toContain('--lobe-markdown-paragraph-gap: 16px;');
+    expect(article).toMatch(/h1[^{]* {[^}]*margin-block: 36px 12px;[^}]*font-size: 24px;/);
+    expect(article).toMatch(/h2[^{]* {[^}]*margin-block: 36px 10px;[^}]*font-size: 20px;/);
+    expect(article).toMatch(/h3[^{]* {[^}]*margin-block: 24px 6px;[^}]*font-size: 17px;/);
     expect(panel).toContain('--lobe-markdown-font-size: var(--common-font-size, 14px);');
     expect(panel).toMatch(/h1[^{]* {[^}]*font-size: 1\.7143em;/);
     for (const css of [article, panel]) {
@@ -32,15 +34,25 @@ describe('document layout mapping', () => {
     }
   });
 
+  it('sets Chinese article text one step larger with more leading', () => {
+    const article = getDocumentLayoutCss('article');
+
+    expect(article).toMatch(
+      /> \*:lang\(zh\) {[^}]*--lobe-markdown-font-size: var\(--common-font-size, 15px\);[^}]*--lobe-markdown-line-height: var\(--common-line-height, 1\.8\);/,
+    );
+    expect(getDocumentLayoutCss('panel')).not.toContain(':lang(zh)');
+  });
+
   it('keeps headings at CJK-safe line heights and never smaller than the body', () => {
     for (const layout of ['article', 'panel'] as const) {
       const css = getDocumentLayoutCss(layout);
       const headings = [
-        ...css.matchAll(/h(\d)[^{]* {[^}]*font-size: ([\d.]+)em;[^}]*line-height: ([\d.]+);/g),
+        ...css.matchAll(/h(\d)[^{]* {[^}]*font-size: ([\d.]+)(em|px);[^}]*line-height: ([\d.]+);/g),
       ];
       expect(headings).toHaveLength(6);
-      for (const [, , size, lineHeight] of headings) {
-        expect(Number(size)).toBeGreaterThanOrEqual(1);
+      for (const [, , size, unit, lineHeight] of headings) {
+        // A px heading clears the largest body it sits on (15px Chinese article text).
+        expect(Number(size)).toBeGreaterThanOrEqual(unit === 'px' ? 15 : 1);
         expect(Number(lineHeight)).toBeGreaterThanOrEqual(1.35);
       }
     }
@@ -57,5 +69,13 @@ describe('document layout mapping', () => {
       expect(css).toContain(block);
       expect(css.indexOf(block)).toBeGreaterThan(panel.length - 1);
     }
+  });
+
+  it('ends with a larger body on a phone: 16px, 17px for Chinese', () => {
+    const css = getDocumentTypographyCss();
+    const phone = css.slice(css.lastIndexOf('@media (max-width: 640px) {'));
+
+    expect(phone).toMatch(/> \* {[^}]*var\(--common-font-size, 16px\)/);
+    expect(phone).toMatch(/> \*:lang\(zh\) {[^}]*var\(--common-font-size, 17px\)/);
   });
 });
