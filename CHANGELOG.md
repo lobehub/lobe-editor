@@ -2,6 +2,37 @@
 
 # Changelog
 
+### [Version&nbsp;7.5.1](https://github.com/lobehub/lobe-editor/compare/v7.5.0...v7.5.1)
+<sup>Released on **2026-12-26**</sup>
+
+
+#### 🐛 Bug Fixes
+
+- **heading**: Keep the hover actions past the folded marker.
+
+
+<br/>
+
+
+
+<details>
+<summary><kbd>Improvements and Fixes</kbd></summary>
+
+
+
+#### What's fixed
+
+* **heading**: Keep the hover actions past the folded marker ([8831cd5](https://github.com/lobehub/lobe-editor/commit/8831cd5))
+
+</details>
+
+
+<div align="right">
+
+[![](https://img.shields.io/badge/-BACK_TO_TOP-151515?style=flat-square)](#readme-top)
+
+</div>
+
 ## [Version&nbsp;7.5.0](https://github.com/lobehub/lobe-editor/compare/v7.4.5...v7.5.0)
 <sup>Released on **2026-12-25**</sup>
 
