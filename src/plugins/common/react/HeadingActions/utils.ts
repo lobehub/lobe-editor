@@ -1,3 +1,5 @@
+import { HEADING_FOLDED_ATTRIBUTE } from '../../service/i-heading-service';
+
 export const HEADING_SELECTOR = 'h1, h2, h3, h4, h5, h6';
 
 export interface HeadingActionsPosition {
@@ -9,6 +11,29 @@ export function getDefaultHeadingLink(slug: string): string {
   if (typeof window === 'undefined') return `#${slug}`;
   const { origin, pathname, search } = window.location;
   return `${origin}${pathname}${search}#${slug}`;
+}
+
+let measureCanvas: HTMLCanvasElement | undefined;
+
+/**
+ * Width of the marker a folded heading draws after its text (`::after`), with
+ * the space before it, so the actions can sit past it. 0 when unfolded or when
+ * the browser cannot measure text.
+ */
+function getFoldMarkerWidth(heading: HTMLElement): number {
+  if (heading.getAttribute(HEADING_FOLDED_ATTRIBUTE) !== 'true') return 0;
+
+  const style = heading.ownerDocument.defaultView?.getComputedStyle(heading, '::after');
+  const content = style?.content.replace(/^(["'])(.*)\1$/, '$2');
+  if (!style || !content || content === 'none' || content === 'normal') return 0;
+
+  measureCanvas ??= heading.ownerDocument.createElement('canvas');
+  const context = measureCanvas.getContext('2d');
+  if (!context) return 0;
+  // Chrome leaves the `font` shorthand empty for a pseudo-element; build it from its parts.
+  context.font = [style.fontStyle, style.fontWeight, style.fontSize, style.fontFamily].join(' ');
+
+  return (Number.parseFloat(style.marginInlineStart) || 0) + context.measureText(content).width;
 }
 
 export function getHeadingActionsPosition(
@@ -30,7 +55,7 @@ export function getHeadingActionsPosition(
   }
 
   return {
-    left: lastLine.right - containerRect.left,
+    left: lastLine.right + getFoldMarkerWidth(heading) - containerRect.left,
     top: lastLine.top - containerRect.top + lastLine.height / 2,
   };
 }

@@ -46,17 +46,32 @@ const HeadingActions: FC<HeadingActionsProps> = ({
   const [editor] = useLexicalComposerContext();
   const t = useTranslation();
   const actionsRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLElement | null>(null);
   const [hovered, setHovered] = useState<HoveredHeading | null>(null);
   const [, rerender] = useReducer((count: number) => count + 1, 0);
   const service = editor.requireService(IHeadingService);
 
-  useEffect(() => service?.subscribe(rerender), [service]);
+  // Folding adds or removes the marker after the heading text, so the actions move with it.
+  useEffect(
+    () =>
+      service?.subscribe(() => {
+        rerender();
+        setHovered((prev) => {
+          const container = containerRef.current;
+          if (!prev || !container || !prev.element.isConnected) return prev;
+          const next = { ...prev, position: getHeadingActionsPosition(prev.element, container) };
+          return isSameHovered(prev, next) ? prev : next;
+        });
+      }),
+    [service],
+  );
 
   useLexicalEditor(
     (lexicalEditor) =>
       lexicalEditor.registerRootListener((root) => {
         const container = root?.parentElement;
         if (!root || !container) return;
+        containerRef.current = container;
 
         const handleMouseMove = (event: MouseEvent) => {
           const target = event.target as HTMLElement | null;
