@@ -48,7 +48,7 @@ export function registerMathCommand(editor: LexicalEditor) {
       (payload) => {
         const { code, key } = payload;
         editor.update(() => {
-          const mathCode = $getNodeByKey<MathInlineNode>(key);
+          const mathCode = $getNodeByKey(key) as MathInlineNode | null;
           if (mathCode) {
             mathCode.updateCode(code);
             mathCode.selectNext();
@@ -63,7 +63,7 @@ export function registerMathCommand(editor: LexicalEditor) {
       (payload) => {
         const { key, prev } = payload;
         editor.update(() => {
-          const mathNode = $getNodeByKey<MathInlineNode>(key);
+          const mathNode = $getNodeByKey(key) as MathInlineNode | null;
           if (mathNode) {
             if (prev) {
               mathNode.selectPrevious();

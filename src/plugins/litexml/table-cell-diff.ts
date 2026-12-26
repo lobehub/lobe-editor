@@ -9,6 +9,7 @@ import {
 import type { LexicalEditor } from 'lexical';
 import { $nodesOfType } from 'lexical';
 
+import { registerStoredStateNormalizer } from '@/editor-kernel/utils';
 import { $copyNodeProperties } from '@/plugins/common/node/node-id';
 
 import { $createDiffNode, DiffNode } from './node/DiffNode';
@@ -235,6 +236,13 @@ export function registerLegacyTableCellDiffNormalization(editor: LexicalEditor):
   let destroyed = false;
   let scheduled = false;
 
+  // A DOM editor cannot reconcile a `tablerow > diff` child, so a stored document is migrated
+  // while it is parsed, before it reaches the reconciler. The update listener below still
+  // handles states that arrive by other paths.
+  const unregisterStored = registerStoredStateNormalizer(editor, () => {
+    if ($hasLegacyTableCellDiffs()) $normalizeLegacyTableCellDiffs(editor);
+  });
+
   const unregister = editor.registerUpdateListener(() => {
     if (scheduled || destroyed) return;
     scheduled = true;
@@ -258,6 +266,7 @@ export function registerLegacyTableCellDiffNormalization(editor: LexicalEditor):
 
   return () => {
     destroyed = true;
+    unregisterStored();
     unregister();
   };
 }

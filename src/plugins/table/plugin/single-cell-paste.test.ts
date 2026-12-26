@@ -58,8 +58,8 @@ describe('single-cell table paste', () => {
     editor.update(
       () => {
         const table = $createTableNodeWithDimensions(1, 2, false);
-        const row = table.getFirstChildOrThrow<TableRowNode>();
-        const firstCell = row.getFirstChildOrThrow<TableCellNode>();
+        const row = table.getFirstChildOrThrow() as TableRowNode;
+        const firstCell = row.getFirstChildOrThrow() as TableCellNode;
         const cellContent = firstCell.getFirstChildOrThrow();
         if (!$isElementNode(cellContent)) throw new Error('Expected cell content to be an element');
 

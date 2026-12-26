@@ -259,7 +259,7 @@ export function $runTextFormatTransformers(
     // if haven't found it within the same text node as closing tag
     let sibling: TextNode | null = openNode;
 
-    while (openTagStartIndex < 0 && (sibling = sibling.getPreviousSibling<TextNode>())) {
+    while (openTagStartIndex < 0 && (sibling = sibling.getPreviousSibling() as TextNode | null)) {
       if ($isLineBreakNode(sibling)) {
         break;
       }

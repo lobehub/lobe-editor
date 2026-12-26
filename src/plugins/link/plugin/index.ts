@@ -111,8 +111,8 @@ export const LinkPlugin: IEditorPluginConstructor<LinkPluginOptions> = class
     this.register(
       editor.registerCommand(
         PASTE_COMMAND,
-        (payload: ClipboardEvent) => {
-          const { clipboardData } = payload;
+        (payload) => {
+          const clipboardData = 'clipboardData' in payload ? payload.clipboardData : null;
           if (
             clipboardData &&
             clipboardData.types &&

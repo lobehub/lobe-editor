@@ -130,7 +130,7 @@ describe('image selection actions', () => {
 
     lexicalEditor.update(
       () => {
-        const first = $getRoot().getFirstChildOrThrow<any>();
+        const first = $getRoot().getFirstChildOrThrow() as any;
         first.selectEnd();
         lexicalEditor.dispatchCommand(KEY_ENTER_COMMAND, createKeyboardEventMock());
       },
