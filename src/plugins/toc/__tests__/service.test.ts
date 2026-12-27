@@ -67,11 +67,16 @@ describe('TocService', () => {
     const reveal = vi.fn(async () => null);
     const unregister = registerBlockLocator(lexical, {
       clientTop: () => null,
+      container: null,
+      domRange: () => null,
       editorOf: () => null,
       element: () => null,
       offset: () => null,
       reveal,
       subscribe: () => () => {},
+      text: () => null,
+      textOffset: () => null,
+      textRange: () => null,
       virtual: true,
     } satisfies BlockLocator);
     expect(service.jumpTo(details.key, { behavior: 'auto', block: 'center' })).toBe(true);

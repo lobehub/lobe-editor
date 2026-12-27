@@ -2,6 +2,8 @@ import type { IServiceID } from '@/types';
 
 export interface IHeadingService {
   getSlug(key: string): string | null;
+  /** Slugs by heading node key; a new map whenever any slug changes. */
+  getSlugs(): ReadonlyMap<string, string>;
   isFolded(key: string): boolean;
   setFolded(key: string, folded: boolean): void;
   subscribe(listener: () => void): () => void;

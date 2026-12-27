@@ -53,8 +53,8 @@ export const LoroPlugin: IEditorPluginConstructor<LoroPluginOptions> = class
 {
   static pluginName = 'LoroPlugin';
   // An island holds one block; its own binding would write that slice back as the whole
-  // document. The virtualized surface falls back to the standard one while this runs.
-  static virtualIsland = 'unsupported' as const;
+  // document. The binding stays on the document editor, which islands write their edits to.
+  static virtualIsland = 'exclude' as const;
 
   private documentChanged: ((options?: IDocumentOptions) => void) | null = null;
   private documentChanging: (() => (() => void) | void) | null = null;

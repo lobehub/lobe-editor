@@ -29,7 +29,6 @@ import {
   INSERT_PARAGRAPH_COMMAND,
   ParagraphNode,
   PASTE_COMMAND,
-  RootNode,
   SELECTION_INSERT_CLIPBOARD_NODES_COMMAND,
   TEXT_TYPE_TO_FORMAT,
   TextNode,
@@ -37,7 +36,8 @@ import {
 
 import { INodeHelper } from '@/editor-kernel/inode/helper';
 import { KernelPlugin } from '@/editor-kernel/plugin';
-import { $clearNodeId, $normalizeNodeIds } from '@/plugins/common/node/node-id';
+import { $clearNodeId } from '@/plugins/common/node/node-id';
+import { registerNodeIdNormalization } from '@/plugins/common/node/node-id-normalization';
 import { HeadingService } from '@/plugins/common/service/heading-service';
 import { IHeadingService } from '@/plugins/common/service/i-heading-service';
 import { INodeIdentityService } from '@/plugins/common/service/i-node-identity-service';
@@ -165,6 +165,13 @@ export interface CommonPluginOptions extends PasteHandlerConfig {
    */
   enableHeadingAnchor?: boolean;
   enableHotkey?: boolean;
+  /**
+   * The editor renders a slice of a larger document (a virtualized document's island): the
+   * document-level rules stay with the document editor. Node ids are neither minted nor repaired,
+   * no trailing paragraph is added after the last block, and undo history is the document's.
+   * @default false
+   */
+  fragment?: boolean;
   /**
    * Enable/disable markdown shortcuts
    * @default true - most formats enabled, but subscript/superscript are disabled by default
@@ -558,7 +565,10 @@ export const CommonPlugin: IEditorPluginConstructor<CommonPluginOptions> = class
         anchors: this.config.enableHeadingAnchor !== false,
       }),
     );
-    this.register(editor.registerNodeTransform(RootNode, $normalizeNodeIds));
+    const fragment = this.config?.fragment === true;
+    // A fragment sees one slice: deduplicating ids against it would repair ids that are unique
+    // in the document. The document editor mints and repairs them when the slice is written back.
+    if (!fragment) this.register(registerNodeIdNormalization(editor));
     this.register(
       editor.registerCommand(
         SELECTION_INSERT_CLIPBOARD_NODES_COMMAND,
@@ -637,7 +647,7 @@ export const CommonPlugin: IEditorPluginConstructor<CommonPluginOptions> = class
     this.registerClears(
       registerRichText(editor),
       registerProgressiveSelectAll(editor),
-      registerHistory(editor, this.kernel.getHistoryState(), 300),
+      fragment ? () => {} : registerHistory(editor, this.kernel.getHistoryState(), 300),
       registerBlockBackspace(editor),
       registerRichKeydown(editor, this.kernel, {
         enableHotkey: this.config?.enableHotkey,
@@ -645,7 +655,7 @@ export const CommonPlugin: IEditorPluginConstructor<CommonPluginOptions> = class
       registerCommands(editor),
       registerBreakLineClick(editor),
       registerCursorNode(editor),
-      registerLastElement(editor),
+      fragment ? () => {} : registerLastElement(editor),
       // Convert soft line breaks (Shift+Enter) to hard line breaks (paragraph breaks)
       // This allows breaking out of code blocks with Shift+Enter
       editor.registerCommand(

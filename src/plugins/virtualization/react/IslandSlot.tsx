@@ -12,6 +12,7 @@ import type { IEditor } from '@/types';
 
 import type { Slot } from '../core/layout';
 import type { EditorRecycler } from '../core/recycler';
+import { BlockHandle } from './BlockHandle';
 import { styles } from './style';
 
 const IslandDecorators = memo<{ kernel: IEditor }>(({ kernel }) => {
@@ -23,14 +24,16 @@ IslandDecorators.displayName = 'IslandDecorators';
 interface IslandSlotProps {
   className?: string;
   controller: EditorRecycler;
+  /** The island accepts edits (see `EditorVirtualizationOptions.editable`). */
+  editable?: boolean;
   slot: Slot;
 }
 
 /**
- * One recycled island: a read-only Kernel editor attached to its own root, rendered into a host
- * element the recycler places in the canvas (or parks, detached, while preserved).
+ * One recycled island: a Kernel editor attached to its own root (editable or read-only), rendered
+ * into a host element the recycler places in the canvas (or parks, detached, while preserved).
  */
-export function IslandSlot({ className, controller, slot }: IslandSlotProps) {
+export function IslandSlot({ className, controller, editable = false, slot }: IslandSlotProps) {
   const island = controller.island(slot);
   const { kernel } = island;
   const row = controller.rows[slot.index];
@@ -51,9 +54,9 @@ export function IslandSlot({ className, controller, slot }: IslandSlotProps) {
   );
   const rootRef = useCallback(
     (element: HTMLDivElement | null) => {
-      if (element && kernel.getRootElement() !== element) kernel.setRootElement(element, false);
+      if (element && kernel.getRootElement() !== element) kernel.setRootElement(element, editable);
     },
-    [kernel],
+    [editable, kernel],
   );
   useLayoutEffect(() => controller.commitSlot(slot, host, mounted));
   useLayoutEffect(() => () => host.remove(), [host]);
@@ -72,13 +75,14 @@ export function IslandSlot({ className, controller, slot }: IslandSlotProps) {
       <LexicalComposerContext value={composer}>
         <div
           className={className}
-          contentEditable={false}
+          contentEditable={editable}
           data-virtual-editor-content=""
           ref={rootRef}
           suppressContentEditableWarning
         />
         <IslandDecorators kernel={kernel} />
       </LexicalComposerContext>
+      {editable && slot.active && <BlockHandle controller={controller} slot={slot} />}
     </div>,
     host,
     String(slot.id),

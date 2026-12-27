@@ -85,7 +85,7 @@ afterEach(() => {
 });
 
 describe('plugins that own external state', () => {
-  it('falls back to the standard surface when the document editor has YjsPlugin, so no island binds to the shared doc', async () => {
+  it('keeps YjsPlugin on the document editor: no island binds to the shared doc', async () => {
     const doc = new Doc();
     const provider = new OfflineProvider(doc);
     const providerFactory = vi.fn(() => provider);
@@ -93,12 +93,33 @@ describe('plugins that own external state', () => {
     kernel.registerPlugin(YjsPlugin, { id: 'page', providerFactory, yjsDoc: doc });
     await render(kernel);
 
+    const canvas = document.querySelector('[data-virtual-editor]') as HTMLElement & {
+      virtualEditor: EditorRecycler;
+    };
+    expect(canvas).not.toBeNull();
+    expect(getBlockLocator(kernel.getLexicalEditor()!)?.virtual).toBe(true);
+    // Only the document editor opened a binding.
+    expect(providerFactory).toHaveBeenCalledTimes(1);
+    for (const island of canvas.virtualEditor.islands.values())
+      expect(
+        (island.kernel as IEditorKernel)
+          .getPlugins()
+          .map((plugin) => (Array.isArray(plugin) ? plugin[0] : plugin).pluginName),
+      ).not.toContain('YjsPlugin');
+  });
+
+  it('falls back to the standard surface when the document editor has a plugin marked "unsupported"', async () => {
+    class Unsupported extends KernelPlugin {
+      static pluginName = 'UnsupportedSurfaceTestPlugin';
+      static virtualIsland = 'unsupported' as const;
+    }
+    const kernel = Editor.createEditor();
+    kernel.registerPlugin(Unsupported as never);
+    await render(kernel);
     expect(document.querySelector('[data-virtual-editor]')).toBeNull();
     const master = kernel.getLexicalEditor()!;
     expect(master.getRootElement()).not.toBeNull();
     expect(getBlockLocator(master)?.virtual).toBe(false);
-    // Only the document editor opened a binding.
-    expect(providerFactory).toHaveBeenCalledTimes(1);
   });
 
   it('never copies a plugin marked virtualIsland "exclude" or "unsupported" into an island', async () => {

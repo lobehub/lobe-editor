@@ -1055,36 +1055,14 @@ export class Kernel extends EventEmitter implements IEditorKernel {
     listener: CommandListener<P>,
     priority: CommandListenerPriority,
   ): () => void {
-    const lexicalEditor = this.editor;
-    if (!lexicalEditor) {
+    if (!this.editor) {
       throw new Error('Editor is not initialized.');
     }
     const commandsMap = this._commands;
-
     if (!commandsMap.has(command)) {
       commandsMap.set(command, [new Set(), new Set(), new Set(), new Set(), new Set()]);
-      this._commandsClean.set(
-        command,
-        lexicalEditor.registerCommand(
-          command,
-          (payload: any) => {
-            for (let i = 4; i >= 0; i--) {
-              const listenerInPriorityOrder = this._commands.get(command);
-
-              if (listenerInPriorityOrder !== undefined) {
-                const listenersSet = listenerInPriorityOrder[i];
-                for (const listener of listenersSet) {
-                  if (listener(payload, lexicalEditor)) {
-                    return true;
-                  }
-                }
-              }
-            }
-            return false;
-          },
-          COMMAND_PRIORITY_CRITICAL,
-        ),
-      );
+      this.ensureHighCommandListener(command);
+      for (const target of this.highCommandRelayTargets) target.ensureHighCommandListener(command);
       // Only log non-keyboard commands to reduce noise
       if (!command.type?.includes('KEY')) {
         this.logger.debug(`⚡ Command: ${command.type || 'unknown'}`);
@@ -1105,8 +1083,65 @@ export class Kernel extends EventEmitter implements IEditorKernel {
 
       if (listenersInPriorityOrder.every((listenersSet) => listenersSet.size === 0)) {
         commandsMap.delete(command);
-        this._commandsClean.get(command)?.();
+        this.releaseHighCommandListener(command);
+        for (const target of this.highCommandRelayTargets)
+          target.releaseHighCommandListener(command);
       }
     };
+  }
+
+  /** Kernels running this kernel's high commands on their own editor (see relayHighCommands). */
+  private highCommandRelayTargets = new Set<Kernel>();
+  private highCommandRelaySource: Kernel | null = null;
+
+  /**
+   * Runs `source`'s high commands on this kernel's editor as well, interleaved with this kernel's
+   * own by priority, as if they were registered here. A virtualized document's island editors
+   * take the keys a document-level plugin (a slash menu, a mention picker) listens for while it
+   * is open, though the plugin registered on the document editor. Returns the cleanup.
+   */
+  relayHighCommands(source: IEditorKernel): () => void {
+    const kernel = source as Kernel;
+    if (!this.editor) throw new Error('Editor is not initialized.');
+    this.highCommandRelaySource = kernel;
+    kernel.highCommandRelayTargets.add(this);
+    for (const command of kernel._commands.keys()) this.ensureHighCommandListener(command);
+    return () => {
+      kernel.highCommandRelayTargets.delete(this);
+      if (this.highCommandRelaySource !== kernel) return;
+      this.highCommandRelaySource = null;
+      // Copied: releasing deletes from the map being read.
+      for (const command of Array.from(this._commandsClean.keys()))
+        if (!this._commands.has(command)) this.releaseHighCommandListener(command);
+    };
+  }
+
+  private ensureHighCommandListener(command: AnyLexicalCommand) {
+    const lexicalEditor = this.editor;
+    if (!lexicalEditor || this._commandsClean.has(command)) return;
+    this._commandsClean.set(
+      command,
+      lexicalEditor.registerCommand(
+        command,
+        (payload: any) => {
+          const own = this._commands.get(command);
+          const relayed = this.highCommandRelaySource?._commands.get(command);
+          for (let i = 4; i >= 0; i--) {
+            for (const listener of own?.[i] ?? [])
+              if (listener(payload, lexicalEditor)) return true;
+            for (const listener of relayed?.[i] ?? [])
+              if (listener(payload, lexicalEditor)) return true;
+          }
+          return false;
+        },
+        COMMAND_PRIORITY_CRITICAL,
+      ),
+    );
+  }
+
+  private releaseHighCommandListener(command: AnyLexicalCommand) {
+    if (this._commands.has(command) || this.highCommandRelaySource?._commands.has(command)) return;
+    this._commandsClean.get(command)?.();
+    this._commandsClean.delete(command);
   }
 }

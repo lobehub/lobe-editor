@@ -317,6 +317,11 @@ export interface IEditorKernel extends IEditor {
    * kernel with the same plugins (virtualization islands do).
    */
   getPlugins(): Array<IPlugin>;
+  /**
+   * Run `source`'s high commands on this kernel's editor too, interleaved with this kernel's own
+   * by priority (virtualized islands relay the document editor's). Returns the cleanup.
+   */
+  relayHighCommands?(source: IEditorKernel): () => void;
   emit<T extends keyof IKernelEventMap>(event: T, params: Parameters<IKernelEventMap[T]>[0]): void;
   /**
    * Get editor Node decorator for specific Node rendering

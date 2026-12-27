@@ -1,6 +1,7 @@
 import { $getRoot, type LexicalEditor } from 'lexical';
 
 import { $blockIdOf } from '../core/document';
+import { createPointApi } from './points';
 import type { BlockLocator } from './registry';
 
 /**
@@ -33,7 +34,21 @@ export function createStandardBlockLocator(editor: LexicalEditor): BlockLocator 
       observer.observe(root);
     }
   });
+  const points = createPointApi(editor, keyOf, (blockId) => {
+    const key = keyOf(blockId);
+    if (!key || !editor.getElementByKey(key)) return null;
+    const position = editor.getEditorState().read(() =>
+      $getRoot()
+        .getChildren()
+        .findIndex((node) => node.getKey() === key),
+    );
+    return position < 0 ? null : { editor, position };
+  });
   return {
+    ...points,
+    get container() {
+      return editor.getRootElement();
+    },
     dispose() {
       stopUpdates();
       stopRoot();

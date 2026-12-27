@@ -1,5 +1,5 @@
 import { $isHeadingNode } from '@lexical/rich-text';
-import { $getRoot, $isElementNode, type EditorState, type LexicalNode } from 'lexical';
+import { $getNodeByKey, type LexicalNode } from 'lexical';
 
 import { $getNodeId } from '@/plugins/common/node/node-id';
 import { IHeadingService } from '@/plugins/common/service/i-heading-service';
@@ -7,53 +7,51 @@ import type { IEditor } from '@/types';
 
 import { $blockIdOf } from '../core/document';
 
-interface Anchors {
-  /** Heading nodeId → slug. */
-  bySlugOwner: Map<string, string>;
-  /** Slug → id of the top-level block holding the heading. */
-  blockOf: Map<string, string>;
-}
-
 /**
  * Heading anchors (`#slug`) of the whole document, read from the document editor: its heading
- * service deduplicates slugs over every heading, which one-block islands cannot. Cached per
- * editor state.
+ * service deduplicates slugs over every heading, which one-block islands cannot. The slug of a
+ * heading id is cached per slug map (the service makes a new one only when a heading changes),
+ * so an edit elsewhere does not walk the document.
  */
 export function createHeadingAnchors(kernel: IEditor) {
-  const cache = new WeakMap<EditorState, Anchors>();
-  const read = (): Anchors | null => {
+  let cache: { bySlugOwner: Map<string, string>; slugs: ReadonlyMap<string, string> } | null = null;
+  const context = () => {
     const editor = kernel.getLexicalEditor();
     const service = kernel.requireService(IHeadingService);
-    if (!editor || !service) return null;
-    const state = editor.getEditorState();
-    let anchors = cache.get(state);
-    if (!anchors) {
+    return editor && service ? { editor, service } : null;
+  };
+  /** Heading nodeId → slug. */
+  const owners = () => {
+    const found = context();
+    if (!found) return null;
+    const slugs = found.service.getSlugs();
+    if (cache?.slugs !== slugs) {
       const bySlugOwner = new Map<string, string>();
-      const blockOf = new Map<string, string>();
-      state.read(() => {
-        const visit = (node: LexicalNode, top: LexicalNode) => {
-          if ($isHeadingNode(node)) {
-            const slug = service.getSlug(node.getKey());
-            const id = $getNodeId(node);
-            if (slug && id) bySlugOwner.set(id, slug);
-            if (slug) blockOf.set(slug, $blockIdOf(top));
-            return;
-          }
-          if ($isElementNode(node)) node.getChildren().forEach((child) => visit(child, top));
-        };
-        $getRoot()
-          .getChildren()
-          .forEach((block) => visit(block, block));
+      found.editor.getEditorState().read(() => {
+        for (const [key, slug] of slugs) {
+          const heading = $getNodeByKey(key);
+          const id = heading && $getNodeId(heading);
+          if (id) bySlugOwner.set(id, slug);
+        }
       });
-      anchors = { blockOf, bySlugOwner };
-      cache.set(state, anchors);
+      cache = { bySlugOwner, slugs };
     }
-    return anchors;
+    return cache.bySlugOwner;
   };
   return {
     /** The slug of the heading with this nodeId, or null. */
-    anchorOf: (nodeId: string) => read()?.bySlugOwner.get(nodeId) ?? null,
+    anchorOf: (nodeId: string) => owners()?.get(nodeId) ?? null,
     /** The top-level block holding the heading with this slug, or null. */
-    blockOfSlug: (slug: string) => read()?.blockOf.get(slug) ?? null,
+    blockOfSlug: (slug: string) => {
+      const found = context();
+      if (!found) return null;
+      const key = [...found.service.getSlugs()].find(([, value]) => value === slug)?.[0];
+      if (!key) return null;
+      return found.editor.getEditorState().read(() => {
+        const heading: LexicalNode | null = $getNodeByKey(key);
+        if (!$isHeadingNode(heading) || !heading.isAttached()) return null;
+        return $blockIdOf(heading.getTopLevelElementOrThrow());
+      });
+    },
   };
 }

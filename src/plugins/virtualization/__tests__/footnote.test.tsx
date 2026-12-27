@@ -1,10 +1,23 @@
+import {
+  $createRangeSelection,
+  $getRoot,
+  $getSelection,
+  $isElementNode,
+  $isTextNode,
+  $setSelection,
+  type LexicalEditor,
+} from 'lexical';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import Editor from '@/editor-kernel';
 import { ReactEditor } from '@/editor-kernel/react/react-editor';
-import { FOOTNOTE_JUMP_TO_DEFINITION_COMMAND } from '@/plugins/footnote/command';
+import {
+  FOOTNOTE_JUMP_TO_DEFINITION_COMMAND,
+  FOOTNOTE_JUMP_TO_REFERENCE_COMMAND,
+  INSERT_FOOTNOTE_COMMAND,
+} from '@/plugins/footnote/command';
 import { FootnotePlugin } from '@/plugins/footnote/plugin';
 import { IFootnoteService } from '@/plugins/footnote/service';
 import type { IEditor, IEditorKernel } from '@/types';
@@ -41,13 +54,13 @@ const definition = (identifier: string) => ({
   version: 1,
 });
 
-/** References b then a in two blocks, the definitions in a section block at `notesAt`. */
-const content = (notesAt: number) => {
-  const doc = documentJson(40);
+/** References b then a in two blocks, the definitions in a section block of their own. */
+const content = (count = 10, at = 3) => {
+  const doc = documentJson(count);
   const children = doc.root.children as unknown[];
   children[1] = withReference('b1', 'b');
   children[2] = withReference('b2', 'a');
-  children[notesAt] = {
+  children[at] = {
     $: { properties: { nodeId: 'notes' } },
     children: [definition('b'), definition('a')],
     direction: null,
@@ -59,7 +72,7 @@ const content = (notesAt: number) => {
   return doc;
 };
 
-async function render(notesAt = 3) {
+async function render(count = 10, at = 3, editable = true) {
   const kernel: IEditor = Editor.createEditor().registerPlugins([
     [
       FootnotePlugin,
@@ -72,7 +85,8 @@ async function render(notesAt = 3) {
     root.render(
       <ReactEditor editor={kernel}>
         <ReactVirtualizedPlainText
-          content={content(notesAt)}
+          content={content(count, at)}
+          editable={editable}
           estimateBlockHeight={() => 100}
           overscan={0}
           preserveCapacity={0}
@@ -88,12 +102,21 @@ async function render(notesAt = 3) {
   };
   const islandOf = (id: string) =>
     [...canvas.virtualEditor.islands.values()].find((island) => island.ids.includes(id))!;
-  return { islandOf, kernel, locator: getBlockLocator(kernel.getLexicalEditor()!)! };
+  return {
+    controller: canvas.virtualEditor,
+    islandOf,
+    kernel,
+    locator: getBlockLocator(kernel.getLexicalEditor()!)!,
+  };
 }
 
 beforeEach(() => {
   installResizeObservers();
   layout = installLayout({ blockHeight: 100, viewportHeight: 600 });
+  // Lexical measures the caret after a DOM selection update; jsdom ranges have no layout.
+  if (!HTMLElement.prototype.scrollIntoView) HTMLElement.prototype.scrollIntoView = () => {};
+  Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+  Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
 });
 afterEach(() => {
   act(() => roots.forEach((root) => root.unmount()));
@@ -102,7 +125,19 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('footnotes on the read-only virtualized surface', () => {
+describe('footnotes on the virtualized surface', () => {
+  it('numbers definitions by their first reference in the whole document', async () => {
+    const { locator } = await render();
+    const labels = [
+      ...locator.element('notes')!.querySelectorAll<HTMLElement>('[data-footnote-label="true"]'),
+    ].map((label) => label.textContent);
+    expect(labels).toEqual(['1.', '2.']);
+    const orphans = [
+      ...locator.element('notes')!.querySelectorAll<HTMLElement>('[data-footnote-definition]'),
+    ].map((element) => element.dataset.footnoteOrphan);
+    expect(orphans).toEqual(['false', 'false']);
+  });
+
   it('gives references in every island the document numbers', async () => {
     const { islandOf } = await render();
     const numbers = (id: string) =>
@@ -121,23 +156,115 @@ describe('footnotes on the read-only virtualized surface', () => {
     expect(definitions.b).toBe('Note b');
   });
 
-  it('numbers definitions by their first reference in the whole document', async () => {
-    const { locator } = await render();
+  it('renumbers mounted blocks when a reference is added elsewhere', async () => {
+    const { islandOf, locator } = await render();
+    const island = islandOf('b1').kernel as IEditorKernel;
+    await act(() => {
+      island.setDocument(
+        'json',
+        {
+          root: {
+            children: [withReference('b1', 'a')],
+            direction: null,
+            format: '',
+            indent: 0,
+            type: 'root',
+            version: 1,
+          },
+        },
+        { keepId: true },
+      );
+    });
+    await settle();
     const labels = [
       ...locator.element('notes')!.querySelectorAll<HTMLElement>('[data-footnote-label="true"]'),
     ].map((label) => label.textContent);
-    expect(labels).toEqual(['1.', '2.']);
+    // The document editor moved definition a, now cited first, to the front.
+    expect(labels).toEqual(['1.', '']);
+    expect(
+      (islandOf('b2').kernel as IEditorKernel).requireService(IFootnoteService)!.getSnapshot()
+        .numbers,
+    ).toEqual({ a: 1 });
   });
 
-  it('scrolls to a definition outside the mounted rows, leaving the document as it is', async () => {
-    const { islandOf, kernel } = await render(30);
-    const before = JSON.stringify(kernel.getLexicalEditor()!.getEditorState().toJSON());
-    const island = islandOf('b1').kernel.getLexicalEditor()!;
-    await act(() => {
-      island.dispatchCommand(FOOTNOTE_JUMP_TO_DEFINITION_COMMAND, 'b');
+  describe('jumping and inserting from an island', () => {
+    const json = (kernel: IEditor) =>
+      JSON.stringify(kernel.getLexicalEditor()!.getEditorState().toJSON());
+    const selectionIn = (editor: LexicalEditor | null) =>
+      editor?.read(() => $getSelection()?.getNodes()[0]?.getTextContent() ?? null) ?? null;
+
+    it('jumps to a definition far below without changing the document', async () => {
+      const { kernel, locator } = await render(60, 50);
+      const before = json(kernel);
+      const island = locator.editorOf('b1')!;
+      island.getRootElement()!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      await act(() => {
+        island.dispatchCommand(FOOTNOTE_JUMP_TO_DEFINITION_COMMAND, 'b');
+      });
+      await settle(80);
+      expect(json(kernel)).toBe(before);
+      // The section is mounted, with the caret in the definition.
+      expect(selectionIn(locator.editorOf('notes'))).toBe('Note b');
     });
-    await settle();
-    expect(layout.viewport.scrollTop).toBeGreaterThanOrEqual(2500);
-    expect(JSON.stringify(kernel.getLexicalEditor()!.getEditorState().toJSON())).toBe(before);
+
+    it('scrolls a read-only page to the definition', async () => {
+      const { kernel, locator } = await render(60, 50, false);
+      const before = json(kernel);
+      await act(() => {
+        locator.editorOf('b1')!.dispatchCommand(FOOTNOTE_JUMP_TO_DEFINITION_COMMAND, 'b');
+      });
+      await settle(80);
+      expect(json(kernel)).toBe(before);
+      expect(locator.element('notes')).not.toBeNull();
+    });
+
+    it('jumps back to the reference', async () => {
+      const { kernel, locator } = await render(60, 50);
+      const before = json(kernel);
+      await act(async () => {
+        await locator.reveal('notes');
+      });
+      await settle(80);
+      const notes = locator.editorOf('notes')!;
+      notes.getRootElement()!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      await act(() => {
+        notes.dispatchCommand(FOOTNOTE_JUMP_TO_REFERENCE_COMMAND, 'a');
+      });
+      await settle(80);
+      expect(json(kernel)).toBe(before);
+      expect(locator.editorOf('b2')?.read(() => $getSelection() !== null)).toBe(true);
+    });
+
+    it('inserts a footnote into the one section of the document', async () => {
+      const { kernel, locator } = await render(60, 50);
+      const island = locator.editorOf('b4')!;
+      island.getRootElement()!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      await act(() => {
+        island.update(
+          () => {
+            const block = $getRoot().getFirstChild();
+            const text = $isElementNode(block) ? block.getFirstDescendant() : null;
+            if (!$isTextNode(text)) return;
+            const selection = $createRangeSelection();
+            selection.anchor.set(text.getKey(), 4, 'text');
+            selection.focus.set(text.getKey(), 4, 'text');
+            $setSelection(selection);
+          },
+          { discrete: true },
+        );
+      });
+      await act(() => {
+        island.dispatchCommand(INSERT_FOOTNOTE_COMMAND, undefined);
+      });
+      await settle(80);
+      const children = kernel.getLexicalEditor()!.getEditorState().toJSON().root.children as any[];
+      expect(children.filter((child) => child.type === 'footnote-section')).toHaveLength(1);
+      const section = children.find((child) => child.type === 'footnote-section');
+      expect(section.children.map((child: any) => child.identifier)).toHaveLength(3);
+      expect(JSON.stringify(children[4])).toContain('"type":"footnote"');
+      expect(children).toHaveLength(60);
+      // The section stays where it was; the definition goes into it.
+      expect(children.findIndex((child) => child.type === 'footnote-section')).toBe(50);
+    });
   });
 });

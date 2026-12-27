@@ -31,19 +31,45 @@ function $hasHeadingAncestor(node: LexicalNode | null) {
   return false;
 }
 
+/** The subtree of `node` holds a heading (or is one). */
+function $holdsHeading(node: LexicalNode | null | undefined): boolean {
+  if (!node) return false;
+  if ($isHeadingNode(node)) return true;
+  return $isElementNode(node) && node.getChildren().some($holdsHeading);
+}
+
+/** The element stands somewhere else in `next` than in `previous` (moved, inserted or removed). */
+const movedOrAdded = (previous: LexicalNode | undefined, next: LexicalNode | undefined) =>
+  !previous ||
+  !next ||
+  previous.__parent !== next.__parent ||
+  previous.__prev !== next.__prev ||
+  previous.__next !== next.__next;
+
+/**
+ * Whether an update can change the slugs: a heading (or text in one) changed, or a subtree that
+ * moved, arrived or left holds a heading. Only the nodes the update dirtied are looked at, so an
+ * edit outside headings costs nothing however long the document is. (The root is always dirty
+ * after transforms, so it says nothing by itself.)
+ */
 function hasHeadingChange(
   editorState: EditorState,
   prevEditorState: EditorState,
   dirtyElements: Map<string, boolean>,
   dirtyLeaves: Set<string>,
 ) {
-  if (dirtyElements.get('root') === true) return true;
-  if (dirtyElements.has('root') && dirtyElements.size === 1 && dirtyLeaves.size === 0) return true;
-
-  const dirtyKeys = [...dirtyElements.keys(), ...dirtyLeaves];
-  if (dirtyKeys.length === 0) return false;
+  const dirtyKeys = [...dirtyElements.keys(), ...dirtyLeaves].filter((key) => key !== 'root');
+  if (dirtyKeys.length === 0) return dirtyElements.has('root');
   const findHeading = () => dirtyKeys.some((key) => $hasHeadingAncestor($getNodeByKey(key)));
-  return editorState.read(findHeading) || prevEditorState.read(findHeading);
+  if (editorState.read(findHeading) || prevEditorState.read(findHeading)) return true;
+  const moved = [...dirtyElements.keys()].filter(
+    (key) =>
+      key !== 'root' &&
+      movedOrAdded(prevEditorState._nodeMap.get(key), editorState._nodeMap.get(key)),
+  );
+  if (moved.length === 0) return false;
+  const holdsHeading = () => moved.some((key) => $holdsHeading($getNodeByKey(key)));
+  return editorState.read(holdsHeading) || prevEditorState.read(holdsHeading);
 }
 
 function syncAttribute(previous: Set<HTMLElement>, next: Set<HTMLElement>, attribute: string) {
@@ -95,13 +121,17 @@ export class HeadingService implements IHeadingService {
       this.hiddenElements.clear();
       this.foldedElements.clear();
       this.folded.clear();
-      this.slugs.clear();
+      this.slugs = new Map();
       if (this.editor === editor) this.editor = null;
     };
   }
 
   getSlug(key: string): string | null {
     return this.slugs.get(key) ?? null;
+  }
+
+  getSlugs(): ReadonlyMap<string, string> {
+    return this.slugs;
   }
 
   isFolded(key: string): boolean {

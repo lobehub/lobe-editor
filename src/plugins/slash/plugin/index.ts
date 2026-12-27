@@ -13,6 +13,7 @@ import { KernelPlugin } from '@/editor-kernel/plugin';
 import type { IEditorKernel, IEditorPlugin, IEditorPluginConstructor } from '@/types';
 
 import { IBlockMenuService } from '../../block/service';
+import { getBlockLocator } from '../../virtualization/locator/registry';
 import type { ISlashOption, SlashOptions } from '../service/i-slash-service';
 import { ISlashService, SlashService } from '../service/i-slash-service';
 import { getQueryTextForSearch, lastIndexOfTrigger, tryToPositionRange } from '../utils/utils';
@@ -45,6 +46,21 @@ export interface SlashPluginOptions {
   triggerOpen: (ctx: ITriggerContext) => void;
 }
 
+/** The DOM caret's rect inside `root`, or the root's when the caret does not measure. */
+function caretRect(editorWindow: Window, root: HTMLElement | null): DOMRect {
+  const selection = editorWindow.getSelection();
+  if (root && selection?.rangeCount && root.contains(selection.anchorNode)) {
+    const rect = selection.getRangeAt(0).getBoundingClientRect();
+    if (rect.width || rect.height) return rect;
+    const element =
+      selection.anchorNode instanceof Element
+        ? selection.anchorNode
+        : selection.anchorNode?.parentElement;
+    if (element) return element.getBoundingClientRect();
+  }
+  return root?.getBoundingClientRect() ?? new DOMRect();
+}
+
 export const SlashPlugin: IEditorPluginConstructor<SlashPluginOptions> = class
   extends KernelPlugin
   implements IEditorPlugin<SlashPluginOptions>
@@ -56,6 +72,8 @@ export const SlashPlugin: IEditorPluginConstructor<SlashPluginOptions> = class
   private currentSlashTrigger: string | null = null;
   private currentSlashTriggerIndex = -1;
   private manualOpen = false;
+  /** This instance opened the menu on screen (editors sharing one menu close only their own). */
+  private opened = false;
   private suppressOpen = false;
 
   constructor(
@@ -73,8 +91,10 @@ export const SlashPlugin: IEditorPluginConstructor<SlashPluginOptions> = class
   }
 
   private triggerClose() {
-    const shouldNotifyClose =
-      this.currentSlashTrigger !== null || this.manualOpen || !this.suppressOpen;
+    // Several editors can share one menu (the islands of a virtualized page): one that did not
+    // open it leaves it alone.
+    const shouldNotifyClose = this.opened || this.currentSlashTrigger !== null || this.manualOpen;
+    this.opened = false;
 
     if (shouldNotifyClose) {
       this.config?.triggerClose?.();
@@ -129,6 +149,7 @@ export const SlashPlugin: IEditorPluginConstructor<SlashPluginOptions> = class
           this.manualOpen = true;
           this.currentSlashTrigger = slashOptions.trigger;
           this.currentSlashTriggerIndex = -1;
+          this.opened = true;
           this.config?.triggerOpen({
             getRect: () => {
               if (nextParagraphBlockId) {
@@ -202,8 +223,32 @@ export const SlashPlugin: IEditorPluginConstructor<SlashPluginOptions> = class
       ),
     );
 
+    // An editor taken off the page (a virtualized island whose block went away) still commits
+    // its last state as it goes: that must not reopen the menu at a stale query.
+    let rooted = false;
+    // The caret went to another editable (another island of a virtualized page, which shares
+    // the menu): no update here will close it. Focus going nowhere (a click in the menu) keeps it.
+    const onFocusOut = (event: FocusEvent) => {
+      const next = event.relatedTarget;
+      if (!this.opened || !(next instanceof HTMLElement)) return;
+      if (!next.closest('[contenteditable="true"]')) return;
+      if (!editor.getRootElement()?.contains(next)) this.triggerClose();
+    };
+    const detached = () => rooted && !editor.getRootElement();
+    this.register(
+      editor.registerRootListener((rootElement, prevRootElement) => {
+        prevRootElement?.removeEventListener('focusout', onFocusOut);
+        rootElement?.addEventListener('focusout', onFocusOut);
+        if (rootElement) rooted = true;
+        else if (rooted && this.opened) this.triggerClose();
+      }),
+    );
+
     this.register(
       editor.registerUpdateListener(() => {
+        // A virtualized document's editor has no DOM to anchor the menu to: its island editors,
+        // which hold the caret, open and close it.
+        if (detached() || getBlockLocator(editor)?.virtual) return;
         editor.getEditorState().read(() => {
           if (!editor.isEditable()) {
             // Trigger close
@@ -272,8 +317,10 @@ export const SlashPlugin: IEditorPluginConstructor<SlashPluginOptions> = class
 
           const triggerFn = this.service?.getSlashTriggerFn(triggerText);
           const fuse = this.service?.getSlashFuse(triggerText);
+          // Opened from "Add block below" there is no typed trigger (index -1): the query starts at
+          // the block's start.
           const isRangePositioned = tryToPositionRange(
-            this.currentSlashTriggerIndex,
+            Math.max(0, this.currentSlashTriggerIndex),
             range,
             editorWindow,
           );
@@ -297,10 +344,17 @@ export const SlashPlugin: IEditorPluginConstructor<SlashPluginOptions> = class
             fuse && match.matchingString.length > 0
               ? fuse.search(match.matchingString).map((result) => result.item)
               : slashOptions.items;
-          if (isRangePositioned !== null && finalItems.length > 0) {
+          if (finalItems.length > 0) {
             this.currentSlashTrigger = triggerText;
+            this.opened = true;
+            const rootElement = editor.getRootElement();
             this.config?.triggerOpen({
-              getRect: () => range.getBoundingClientRect(),
+              // A range that could not be placed measures at the page's origin: anchor at the
+              // caret (or the editor) instead.
+              getRect: () =>
+                isRangePositioned
+                  ? range.getBoundingClientRect()
+                  : caretRect(editorWindow, rootElement),
               items: finalItems,
               lastIndex,
               match,

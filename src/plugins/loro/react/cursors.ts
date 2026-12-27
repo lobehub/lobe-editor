@@ -1,6 +1,8 @@
 import { createDOMRange, createRectsFromDOMRange } from '@lexical/selection';
 import { $isLineBreakNode, getRootOwnerDocument, setDOMStyleObject } from 'lexical';
 
+import { getBlockLocator } from '@/plugins/virtualization/locator/registry';
+
 import type { LoroUserState } from '../plugin/awareness';
 import { decodePosition } from '../plugin/utils/positions';
 import type { LoroCursor, LoroPluginState } from '../service';
@@ -29,7 +31,9 @@ function createCursorSelection(
   focus: { key: string; offset: number },
   theme: CollaborationTheme,
 ): CursorSelection {
-  const ownerDocument = getRootOwnerDocument(state.editor.getRootElement());
+  const ownerDocument = getRootOwnerDocument(
+    state.editor.getRootElement() ?? getBlockLocator(state.editor)?.container ?? null,
+  );
   const caret = ownerDocument.createElement('span');
   if (theme.cursor) {
     caret.className = theme.cursor;
@@ -82,7 +86,10 @@ function updateCursor(
   theme: CollaborationTheme,
 ) {
   const { editor } = state;
-  const rootElement = editor.getRootElement();
+  // A virtualized document has no root: its blocks render in islands the locator finds.
+  const locator = getBlockLocator(editor);
+  const virtual = locator?.virtual === true;
+  const rootElement = virtual ? locator.container : editor.getRootElement();
   const offsetParent = container.offsetParent;
   if (!rootElement || !offsetParent) return;
   const ownerDocument = getRootOwnerDocument(rootElement);
@@ -103,7 +110,12 @@ function updateCursor(
   if (!anchorNode || !focusNode) return;
 
   let rects: DOMRect[];
-  if (anchorNode === focusNode && $isLineBreakNode(anchorNode)) {
+  if (virtual) {
+    // Painted in the island that renders the points; a block scrolled out of the window has no
+    // caret until it mounts again (the overlay is re-placed every frame).
+    const rendered = locator.domRange(anchor, focus) ?? locator.domRange(focus);
+    rects = rendered ? createRectsFromDOMRange(rendered.editor, rendered.range) : [];
+  } else if (anchorNode === focusNode && $isLineBreakNode(anchorNode)) {
     const element = editor.getElementByKey(anchor.key);
     rects = element ? [element.getBoundingClientRect()] : [];
   } else {

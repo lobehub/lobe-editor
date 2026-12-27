@@ -17,7 +17,12 @@ export function islandPlugins(plugins: IPlugin[]): IPlugin[] {
       constructorOf(plugin) === CommonPlugin
         ? [
             CommonPlugin,
-            { ...(Array.isArray(plugin) ? plugin[1] : {}), enableHeadingAnchor: false },
+            {
+              ...(Array.isArray(plugin) ? plugin[1] : {}),
+              enableHeadingAnchor: false,
+              // Ids, the trailing paragraph and undo history are the document editor's.
+              fragment: true,
+            },
           ]
         : plugin,
     );
