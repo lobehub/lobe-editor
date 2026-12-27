@@ -34,6 +34,14 @@
       "types": "./es/headless.d.ts",
       "import": "./es/headless.js"
     },
+    "./loro": {
+      "types": "./es/loro.d.ts",
+      "import": "./es/loro.js"
+    },
+    "./loro/react": {
+      "types": "./es/loro/react.d.ts",
+      "import": "./es/loro/react.js"
+    },
     "./litexml-commands": {
       "types": "./es/plugins/litexml/command/symbols.d.ts",
       "import": "./es/plugins/litexml/command/symbols.js"
@@ -136,6 +144,7 @@
     "fuse.js": "^7.5.0",
     "katex": "^0.18.1",
     "lexical": "0.54.0",
+    "loro-crdt": "^1.21.2",
     "lucide-react": "^1.26.0",
     "mermaid": "^11.16.0",
     "polished": "^4.3.1",
@@ -173,6 +182,7 @@
     "conventional-changelog-gitmoji-config": "1.5.2",
     "dpdm": "^4.2.0",
     "eslint": "^10.7.0",
+    "fast-check": "^5.0.1",
     "husky": "^9.1.7",
     "jsdom": "^29.1.1",
     "leva": "^0.10.1",

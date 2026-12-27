@@ -1,0 +1,84 @@
+---
+title: Loro Collaboration
+description: Real-time collaboration on a Loro CRDT document, with presence, undo of your own edits and headless use on the server.
+category: Plugins
+---
+
+import DemoIndex from './demos/index.tsx?demo';
+
+## Introduction
+
+`LoroPlugin` binds the editor to a [Loro](https://loro.dev) document: every block is a node of a Loro tree, text merges per character, and the room's copy of the document can be compacted without the tombstones Yjs keeps. It mirrors the Yjs plugin, so a page can switch formats per document.
+
+It ships outside the main entry: `@lobehub/editor/loro` (kernel plugin, service, binding; safe to import in Node) and `@lobehub/editor/loro/react` (`ReactLoroPlugin`). loro-crdt loads a WebAssembly module, so only pages that edit a shared document should import them.
+
+## Basic Usage
+
+<Demo editable={false} of={DemoIndex} isolated layout="bare" />
+
+```tsx
+import { Editor } from '@lobehub/editor/react';
+import { ReactLoroPlugin } from '@lobehub/editor/loro/react';
+
+<Editor
+  plugins={[
+    Editor.withProps(ReactLoroPlugin, {
+      id: 'page',
+      providerFactory: (id, doc) => createProvider(id, doc),
+      username: 'Ada',
+    }),
+  ]}
+/>;
+```
+
+## Provider
+
+A provider moves bytes between the doc and its room. The plugin calls `sendUpdate` with every local Loro update and `sendAwareness` with every presence change; the provider emits `update` and `awareness` with what the room sends back, and `sync` once the room's state has been imported. The editor binds only after the first `sync`: an empty room is seeded from the editor's document (`shouldBootstrap`), otherwise the room's document replaces it.
+
+## Server use
+
+Without a `providerFactory` the plugin binds at once, which suits a headless fork on the server:
+
+```ts
+import { createHeadlessEditor } from '@lobehub/editor/headless';
+import { LoroPlugin } from '@lobehub/editor/loro';
+import { LoroDoc } from 'loro-crdt';
+
+const doc = LoroDoc.fromSnapshot(roomSnapshot);
+const base = doc.oplogVersion();
+const editor = createHeadlessEditor({ additionalPlugins: [[LoroPlugin, { doc, id: 'page' }]] });
+// …edit through the editor, then send only the new ops to the room:
+const update = doc.export({ from: base, mode: 'update' });
+```
+
+Import the room's state into the doc before creating the editor: a doc that is empty when the plugin binds gets a root of its own.
+
+## APIs
+
+### LoroPlugin / ReactLoroPlugin
+
+| Property | Description | Type | Default |
+| --- | --- | --- | --- |
+| id | Room id | `string` | - |
+| providerFactory | Creates the transport for the doc; omit for headless use | `(id: string, doc: LoroDoc) => LoroProvider` | - |
+| doc | The shared document | `LoroDoc` | new doc |
+| awareness | Presence store | `LoroAwareness` | new store |
+| shouldBootstrap | Seed an empty room from the editor's document | `boolean` | `true` |
+| commitMessage | Message on every local commit; `agent:` marks agent writes | `string \| () => string \| undefined` | - |
+| agentLiveWindowSeconds | Agent commits younger than this are tagged `AGENT_WRITE_TAG` on import | `number` | `15` |
+| undo | Loro UndoManager settings, or `false` to keep the editor's own history | `{ mergeInterval?: number; maxUndoSteps?: number } \| false` | `{}` |
+| username | Name shown on this user's caret (React) | `string` | `'Anonymous'` |
+| cursorColor | Caret color (React) | `string` | `'#2563eb'` |
+| awarenessData | Extra presence fields (React) | `Record<string, unknown>` | - |
+| cursorsContainerRef | Where remote cursors render (React) | `RefObject<HTMLElement \| null>` | editor root's parent |
+| persistCursorOnBlur | Keep showing the caret while blurred (React) | `boolean` | `true` |
+
+### ILoroService
+
+| Method | Description |
+| --- | --- |
+| getState / subscribe | The doc, binding, provider, presence and remote cursors |
+| applyExternalEditorData(editorData) | Reconcile a server snapshot into the shared document; returns whether it changed |
+| getTitle / setTitle / subscribeTitle | The `meta` map's title. `setTitle` is never undone by the editor's undo; `subscribeTitle` reports titles this peer did not set (remote, or an undo of a raw meta write) |
+| getTreeId / getNodeKey | Map between Lexical node keys and Loro TreeIDs |
+| getAwarenessUsers / subscribeAwarenessUsers | Peers' presence |
