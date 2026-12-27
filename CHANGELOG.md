@@ -2,6 +2,37 @@
 
 # Changelog
 
+## [Version&nbsp;7.7.0](https://github.com/lobehub/lobe-editor/compare/v7.6.0...v7.7.0)
+<sup>Released on **2026-12-27**</sup>
+
+
+#### ✨ Features
+
+- **virtualization**: Edit and collaborate on the virtualized surface.
+
+
+<br/>
+
+
+
+<details>
+<summary><kbd>Improvements and Fixes</kbd></summary>
+
+
+
+#### What's improved
+
+* **virtualization**: Edit and collaborate on the virtualized surface, closes [#263](https://github.com/lobehub/lobe-editor/issues/263) ([1d85e56](https://github.com/lobehub/lobe-editor/commit/1d85e56))
+
+</details>
+
+
+<div align="right">
+
+[![](https://img.shields.io/badge/-BACK_TO_TOP-151515?style=flat-square)](#readme-top)
+
+</div>
+
 ## [Version&nbsp;7.6.0](https://github.com/lobehub/lobe-editor/compare/v7.5.2...v7.6.0)
 <sup>Released on **2026-12-27**</sup>
 
