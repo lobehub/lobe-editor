@@ -4,7 +4,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { HEADING_HIDDEN_ATTRIBUTE } from '@/plugins/common';
+import { HEADING_FOLDED_ATTRIBUTE, HEADING_HIDDEN_ATTRIBUTE } from '@/plugins/common';
 import Editor from '@/react/Editor';
 import type { IEditor } from '@/types';
 
@@ -100,6 +100,44 @@ describe('heading actions', () => {
 
     act(() => foldButton.click());
     expect(paragraphs[0].hasAttribute(HEADING_HIDDEN_ATTRIBUTE)).toBe(false);
+  });
+
+  // Regression: the position was only measured on mouse move, so folding from the
+  // toggle drew the folded marker under the toggle until the pointer moved again.
+  it('moves the actions past the folded marker as soon as the heading folds', () => {
+    const lines = [{ bottom: 32, height: 32, left: 0, right: 100, top: 0, width: 100 }];
+    Range.prototype.getClientRects = () =>
+      Object.assign([...lines], { item: (index: number) => lines[index] ?? null }) as never;
+    const getComputedStyle = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      if (pseudo === '::after' && (element as Element).getAttribute(HEADING_FOLDED_ATTRIBUTE)) {
+        return {
+          content: '"…"',
+          font: '',
+          fontFamily: 'sans-serif',
+          fontSize: '24px',
+          fontStyle: 'normal',
+          fontWeight: '600',
+          marginInlineStart: '6px',
+        } as never;
+      }
+      return getComputedStyle(element, pseudo);
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      font: '',
+      measureText: () => ({ width: 24 }),
+    } as never);
+
+    renderEditor();
+    hoverHeading(host.querySelector('h1')!);
+    const actions = host.querySelector<HTMLElement>('[data-heading-actions]')!;
+    expect(actions.style.left).toBe('100px');
+
+    act(() => (host.querySelector(ACTION_SELECTOR) as HTMLElement).click());
+
+    expect(host.querySelector<HTMLElement>('[data-heading-actions]')!.style.left).toBe('130px');
+    vi.restoreAllMocks();
+    delete (Range.prototype as Partial<Range>).getClientRects;
   });
 
   it('can opt out of heading anchors and folding', () => {

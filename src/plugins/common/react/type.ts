@@ -97,7 +97,7 @@ export interface ReactPlainTextProps {
     marginMultiple?: number;
   };
   /**
-   * `default`: document layout chosen by the editor's own width (article from 720px, panel below;
+   * `default`: document layout chosen by the editor's own width (article from 560px, panel below;
    * article on a viewport of 640px or less).
    * `chat`: compact chat layout.
    * @default 'default'

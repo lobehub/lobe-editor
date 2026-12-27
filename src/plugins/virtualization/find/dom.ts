@@ -57,20 +57,27 @@ export interface ScrollViewport {
   readonly top: number;
 }
 
-/** The nearest ancestor of `element` that scrolls its overflowing content, else the page. */
-export function scrollViewport(element: HTMLElement): ScrollViewport {
-  for (let node = element.parentElement; node; node = node.parentElement) {
+/** The nearest ancestor of `element` that scrolls its overflowing content, or null for the page. */
+export function scrollContainerOf(element: HTMLElement): HTMLElement | null {
+  for (let node = element.parentElement; node; node = node.parentElement)
     if (
       /auto|scroll/.test(getComputedStyle(node).overflowY) &&
       node.scrollHeight > node.clientHeight
-    ) {
-      const top = node.getBoundingClientRect().top + node.clientTop;
-      return {
-        top,
-        bottom: top + node.clientHeight,
-        scrollBy: (by) => node.scrollBy({ top: by, behavior: 'instant' }),
-      };
-    }
+    )
+      return node;
+  return null;
+}
+
+/** The nearest ancestor of `element` that scrolls its overflowing content, else the page. */
+export function scrollViewport(element: HTMLElement): ScrollViewport {
+  const node = scrollContainerOf(element);
+  if (node) {
+    const top = node.getBoundingClientRect().top + node.clientTop;
+    return {
+      top,
+      bottom: top + node.clientHeight,
+      scrollBy: (by) => node.scrollBy({ top: by, behavior: 'instant' }),
+    };
   }
   return {
     top: 0,

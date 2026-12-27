@@ -1,4 +1,4 @@
-import { Center } from '@lobehub/ui';
+import { cx } from '@lobehub/ui';
 import type { LexicalEditor } from 'lexical';
 import { CLICK_COMMAND, COMMAND_PRIORITY_LOW } from 'lexical';
 import { type FC, useCallback, useEffect, useRef } from 'react';
@@ -7,6 +7,7 @@ import { useLexicalNodeSelection } from '@/editor-kernel/react/useLexicalNodeSel
 import { useTranslation } from '@/editor-kernel/react/useTranslation';
 
 import type { FileNode } from '../../node/FileNode';
+import { styles } from '../style';
 import type { FileActionPayload } from '../type';
 import FileBody from './FileBody';
 
@@ -53,7 +54,7 @@ const ReactFile: FC<ReactFileProps> = ({ className, editor, node, onDownload, on
   }
 
   return (
-    <Center className={className} gap={'.2em'} horizontal ref={spanRef}>
+    <span className={cx(styles.fileContent, className)} ref={spanRef}>
       <FileBody
         downloadLabel={t('file.download')}
         ext={node.ext}
@@ -65,7 +66,7 @@ const ReactFile: FC<ReactFileProps> = ({ className, editor, node, onDownload, on
         previewLabel={t('file.preview')}
         size={node.size}
       />
-    </Center>
+    </span>
   );
 };
 

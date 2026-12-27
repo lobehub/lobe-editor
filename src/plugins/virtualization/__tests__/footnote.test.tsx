@@ -148,6 +148,14 @@ describe('footnotes on the virtualized surface', () => {
     expect(numbers('notes')).toEqual({ a: 2, b: 1 });
   });
 
+  it('shows a reference as defined when its definition is in another block', async () => {
+    const { islandOf } = await render();
+    const definitions = (islandOf('b1').kernel as IEditorKernel)
+      .requireService(IFootnoteService)!
+      .getSnapshot().definitions;
+    expect(definitions.b).toBe('Note b');
+  });
+
   it('renumbers mounted blocks when a reference is added elsewhere', async () => {
     const { islandOf, locator } = await render();
     const island = islandOf('b1').kernel as IEditorKernel;

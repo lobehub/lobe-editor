@@ -29,10 +29,11 @@ export const styles = createStaticStyles(({ css, cssVar }) => {
       line-height: 1;
       vertical-align: baseline;
 
+      /* Block embeds take the block rhythm, like tables and charts. */
       &[data-link-card-layout='block'] {
         display: block;
         max-width: 100%;
-        margin-block: 8px;
+        margin-block: calc(var(--lobe-markdown-margin-multiple, 1) * 0.5em);
       }
 
       &.hover,
@@ -57,7 +58,7 @@ export const styles = createStaticStyles(({ css, cssVar }) => {
     `,
 
     linkIframe: css`
-      margin-block: 8px;
+      margin-block: calc(var(--lobe-markdown-margin-multiple, 1) * 0.5em);
     `,
 
     linkToolbar: cx(
@@ -100,7 +101,7 @@ export const styles = createStaticStyles(({ css, cssVar }) => {
     `,
 
     schemaLink: css`
-      margin-block: 8px;
+      margin-block: calc(var(--lobe-markdown-margin-multiple, 1) * 0.5em);
     `,
   };
 });

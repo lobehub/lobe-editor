@@ -1,5 +1,6 @@
 import {
   ReactBlockLocatorPlugin,
+  ReactDocumentFindPlugin,
   ReactEditor,
   ReactEditorContent,
   ReactPlainText,
@@ -8,10 +9,9 @@ import {
   ReactVirtualizedPlainText,
   shouldVirtualize,
   useBlockLocator,
-  useDocumentFind,
 } from '@lobehub/editor';
 import { useEditor } from '@lobehub/editor/react';
-import { Button, Flexbox, Input, Text } from '@lobehub/ui';
+import { Button, Flexbox, Text } from '@lobehub/ui';
 import {
   useCallback,
   useEffect,
@@ -163,7 +163,6 @@ export default () => {
   const scrollRef = useRef<HTMLDivElement>(null);
   useFirstContentMarks(scrollRef);
   const [mounted, setMounted] = useState(0);
-  const [query, setQuery] = useState('');
   const subscribeInit = useCallback(
     (listener: () => void) => {
       editor.on('initialized', listener);
@@ -176,7 +175,6 @@ export default () => {
   const readLexical = () => editor.getLexicalEditor();
   const lexical = useSyncExternalStore(subscribeInit, readLexical, readLexical);
   const locator = useBlockLocator(lexical);
-  const find = useDocumentFind(lexical, !!lexical);
   useEffect(() => {
     const scroller = scrollRef.current;
     if (!scroller) return;
@@ -207,22 +205,7 @@ export default () => {
         >
           Jump to block 1500
         </Button>
-        <Input
-          onChange={(event) => {
-            setQuery(event.target.value);
-            find?.setQuery(event.target.value);
-          }}
-          placeholder="Find in document"
-          size="small"
-          style={{ width: 200 }}
-          value={query}
-        />
-        <Text type="secondary">
-          {find && find.query ? `${find.current + 1} / ${find.total}` : ''}
-        </Text>
-        <Button onClick={() => find?.move(1)} size="small">
-          Next
-        </Button>
+        <Text type="secondary">⌘F / Ctrl+F finds across every block, mounted or not</Text>
         <Text type="secondary">{`shouldVirtualize: ${String(shouldVirtualize(lexical?.getEditorState().toJSON()))}`}</Text>
       </Flexbox>
       <div
@@ -243,6 +226,7 @@ export default () => {
           ) : (
             <ReactVirtualizedPlainText content={content} scrollContainer={scrollRef} type={type} />
           )}
+          <ReactDocumentFindPlugin container={scrollRef} />
         </ReactEditor>
       </div>
     </Flexbox>

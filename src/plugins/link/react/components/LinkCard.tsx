@@ -178,7 +178,25 @@ export function DefaultLinkCard(props: {
             src={props.icon}
             style={{ borderRadius: 8, height: 40, objectFit: 'cover', width: 40 }}
           />
-        ) : null}
+        ) : (
+          // The grid keeps a 40px icon column; without a tile there the title would fall into it.
+          <span
+            data-link-card-icon="fallback"
+            style={{
+              alignItems: 'center',
+              background: 'rgba(0,0,0,0.06)',
+              borderRadius: 8,
+              display: 'flex',
+              fontSize: 16,
+              fontWeight: 600,
+              height: 40,
+              justifyContent: 'center',
+              width: 40,
+            }}
+          >
+            {props.title.slice(0, 1).toUpperCase()}
+          </span>
+        )}
         <span style={{ display: 'grid', gap: 4, minWidth: 0 }}>
           <strong style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {props.title}

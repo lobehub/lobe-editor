@@ -62,12 +62,13 @@ const HEADINGS = ':is(h1, h2, h3, h4, h5, h6)';
 
 /**
  * The block right after a heading, and that block's first child (a decorator's inner element, a
- * list's first item), also inside virtualized islands.
+ * list's first item), also inside virtualized islands. A heading after a heading is left out: it
+ * keeps its own space above.
  */
 export const afterHeading = (prefix = '', suffix = '') =>
   [
-    `${prefix}${HEADINGS} + :not(:first-child)${suffix}`,
+    `${prefix}${HEADINGS} + :not(:first-child, h1, h2, h3, h4, h5, h6)${suffix}`,
     `${prefix}${HEADINGS} + * > :first-child${suffix}`,
-    `${prefix}${ISLAND_CONTENT_SELECTOR} > [data-after-heading]${suffix}`,
+    `${prefix}${ISLAND_CONTENT_SELECTOR} > [data-after-heading]:not(${HEADINGS})${suffix}`,
     `${prefix}${ISLAND_CONTENT_SELECTOR} > [data-after-heading] > :first-child${suffix}`,
   ].join(', ');

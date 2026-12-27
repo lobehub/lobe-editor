@@ -249,7 +249,7 @@ export const styles = createStaticStyles(({ css, cssVar }) => {
   /*
    * Document layouts (every variant but chat). The root is a size container; its
    * direct children (content, placeholder) take the panel values, switched to
-   * article from a 720px container or on a phone-width viewport
+   * article from a 560px container or on a phone-width viewport
    * (see documentLayout.ts). Host overrides arrive as --common-*.
    * Element rules carry G (OUTSIDE_NESTED_CHAT) so a chat editor nested in a
    * document keeps its own look.
@@ -276,11 +276,14 @@ export const styles = createStaticStyles(({ css, cssVar }) => {
 
     h1${G} {
       font-weight: 700;
+    }
+
+    /* Tight tracking suits large Latin type; CJK headings keep solid setting. */
+    h1${G}:not(:lang(zh), :lang(ja), :lang(ko)) {
       letter-spacing: -0.015em;
     }
 
-    h2${G} {
-      font-weight: 650;
+    h2${G}:not(:lang(zh), :lang(ja), :lang(ko)) {
       letter-spacing: -0.01em;
     }
 
@@ -350,6 +353,13 @@ export const styles = createStaticStyles(({ css, cssVar }) => {
     }
   `;
 
+  /* Browsers add CJK–Latin spacing on their own (text-autospace); a wide margin doubles it. */
+  const documentCode = css`
+    .editor_code${G} {
+      margin-inline: 0.1em;
+    }
+  `;
+
   const editorContent = css`
     flex: 1;
     min-height: 0;
@@ -366,6 +376,7 @@ export const styles = createStaticStyles(({ css, cssVar }) => {
       documentP,
       documentBlockquote,
       code,
+      documentCode,
       documentAfterHeading,
     ),
     editorContent,
