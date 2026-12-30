@@ -2,6 +2,37 @@
 
 # Changelog
 
+### [Version&nbsp;7.7.1](https://github.com/lobehub/lobe-editor/compare/v7.7.0...v7.7.1)
+<sup>Released on **2026-12-30**</sup>
+
+
+#### 🐛 Bug Fixes
+
+- **virtualization**: Give island roots the block anchor padding.
+
+
+<br/>
+
+
+
+<details>
+<summary><kbd>Improvements and Fixes</kbd></summary>
+
+
+
+#### What's fixed
+
+* **virtualization**: Give island roots the block anchor padding ([c3ed98e](https://github.com/lobehub/lobe-editor/commit/c3ed98e))
+
+</details>
+
+
+<div align="right">
+
+[![](https://img.shields.io/badge/-BACK_TO_TOP-151515?style=flat-square)](#readme-top)
+
+</div>
+
 ## [Version&nbsp;7.7.0](https://github.com/lobehub/lobe-editor/compare/v7.6.0...v7.7.0)
 <sup>Released on **2026-12-27**</sup>
 
