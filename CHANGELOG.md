@@ -2,6 +2,37 @@
 
 # Changelog
 
+### [Version&nbsp;7.7.2](https://github.com/lobehub/lobe-editor/compare/v7.7.1...v7.7.2)
+<sup>Released on **2026-12-30**</sup>
+
+
+#### 🐛 Bug Fixes
+
+- **codemirror-block**: Paste single-line VS Code text as plain text and forward undo.
+
+
+<br/>
+
+
+
+<details>
+<summary><kbd>Improvements and Fixes</kbd></summary>
+
+
+
+#### What's fixed
+
+* **codemirror-block**: Paste single-line VS Code text as plain text and forward undo ([229d346](https://github.com/lobehub/lobe-editor/commit/229d346))
+
+</details>
+
+
+<div align="right">
+
+[![](https://img.shields.io/badge/-BACK_TO_TOP-151515?style=flat-square)](#readme-top)
+
+</div>
+
 ### [Version&nbsp;7.7.1](https://github.com/lobehub/lobe-editor/compare/v7.7.0...v7.7.1)
 <sup>Released on **2026-12-30**</sup>
 
