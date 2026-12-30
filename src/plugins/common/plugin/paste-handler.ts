@@ -54,7 +54,10 @@ export const handleFilePaste: PasteHandler = ({ clipboardData }) => {
 };
 
 /**
- * Handle VS Code paste - create code block with language from vscode-editor-data
+ * Handle VS Code paste - create code block with language from vscode-editor-data.
+ * A single line (a word or an identifier picked out of the editor) is pasted as plain text:
+ * a code block for it is never what the user wants, and the monospace HTML VS Code puts on
+ * the clipboard would otherwise be imported as a code block by the default paste.
  */
 export const handleVSCodePaste: PasteHandler = ({ clipboardData, config, editor, event }) => {
   if (!config.pasteVSCodeAsCodeBlock) {
@@ -75,6 +78,14 @@ export const handleVSCodePaste: PasteHandler = ({ clipboardData, config, editor,
 
     if (!text) {
       return 'next';
+    }
+
+    // VS Code copies the whole line with its line break when nothing is selected
+    const singleLine = text.replace(/\r?\n$/, '');
+    if (!/[\n\r]/.test(singleLine)) {
+      event.preventDefault();
+      editor.dispatchCommand(CONTROLLED_TEXT_INSERTION_COMMAND, singleLine);
+      return 'handled';
     }
 
     event.preventDefault();

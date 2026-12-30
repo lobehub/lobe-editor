@@ -80,9 +80,9 @@ export interface ReactPlainTextProps {
    */
   pasteMarkdownAutoConvertThreshold?: number;
   /**
-   * When pasting VS Code content (detected via vscode-editor-data clipboard type),
-   * create a code block with the language from VS Code instead of pasting as plain text.
-   * This option only takes effect when pasteAsPlainText is enabled.
+   * When pasting several lines copied from VS Code (detected via the vscode-editor-data
+   * clipboard type), create a code block in the VS Code language. A single line is pasted as
+   * plain text. Works with or without pasteAsPlainText.
    * @default true
    */
   pasteVSCodeAsCodeBlock?: boolean;

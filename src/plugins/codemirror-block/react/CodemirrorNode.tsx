@@ -15,6 +15,7 @@ import { useTranslation } from '@/editor-kernel/react/useTranslation';
 import { SELECT_AFTER_CODEMIRROR_COMMAND, SELECT_BEFORE_CODEMIRROR_COMMAND } from '../command';
 import { loadCodeMirror } from '../lib';
 import type { CodeMirrorNode } from '../node/CodeMirrorNode';
+import { forwardHistoryKeyToEditor } from './historyKeys';
 import MermaidPreview from './MermaidPreview';
 import { opensOnPreview, showsPreview } from './preview';
 import { useCodemirrorEditLock } from './useCodemirrorEditLock';
@@ -236,8 +237,6 @@ const ReactCodemirrorNode: FC<ReactCodemirrorNodeProps> = ({ node, className, ed
           value: node.code,
         });
 
-        console.info(instance);
-
         instance.view.dispatch({
           effects: instance.optionHelper.theme.reconfigure(
             instance.view.constructor.theme(lobeTheme, {
@@ -251,6 +250,19 @@ const ReactCodemirrorNode: FC<ReactCodemirrorNodeProps> = ({ node, className, ed
 
         instance.on('keydown', (instance, e) => {
           e.stopPropagation();
+
+          // Cmd+Z / Cmd+Shift+Z with nothing to undo here: undo in the document (e.g. the paste
+          // that created this block). The block may be gone afterwards, so focus the editor.
+          if (forwardHistoryKeyToEditor(e, instance, editor)) {
+            instanceRef.current?.blur();
+            queueMicrotask(() => {
+              // Blurring CodeMirror leaves focus on <body>; editor.focus() only restores the
+              // Lexical selection, so put DOM focus back on the root first.
+              editor.getRootElement()?.focus({ preventScroll: true });
+              editor.focus();
+            });
+            return;
+          }
 
           // Cmd+Enter / Ctrl+Enter: exit codeblock (move caret after the block)
           if ((e.key === 'Enter' || e.keyCode === 13) && (e.metaKey || e.ctrlKey)) {

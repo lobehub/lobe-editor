@@ -100,7 +100,7 @@ Force all pasted content to be inserted as plain text, stripping any rich text f
 | onTextChange | Called only when the text changes, not on cursor or selection changes (debounced) | `(editor: IEditor) => void` | - |
 | pasteAsPlainText | Force paste as plain text, stripping all rich text formatting | `boolean` | `false` |
 | pasteMarkdownAutoConvertThreshold | Minimum markdown score required before auto conversion runs | `number` | `5` |
-| pasteVSCodeAsCodeBlock | With `pasteAsPlainText`, paste VS Code content as a code block in its language | `boolean` | `true` |
+| pasteVSCodeAsCodeBlock | Paste several lines copied from VS Code as a code block in its language; a single line is pasted as plain text | `boolean` | `true` |
 | placeholder | Placeholder content | `ReactNode` | - |
 | plugins | Array of editor plugins | `EditorPlugin[]` | `[]` |
 | slashOption | Configuration for slash commands | `Partial<ReactSlashOptionProps>` | `{}` |
