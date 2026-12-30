@@ -23,6 +23,7 @@ import { useEditable } from '@/editor-kernel/react/useEditable';
 import type { ILocaleKeys } from '@/types';
 import { createDebugLogger } from '@/utils/debug';
 
+import { toAnchorPaddingValue } from '../anchorPadding';
 import { BlockPlugin, type BlockPluginOptions } from '../plugin';
 import type { BlockMenuService, IBlockMenuRenderContext } from '../service';
 import { IBlockMenuService } from '../service';
@@ -100,10 +101,7 @@ const ReactBlockPlugin: FC<ReactBlockPluginProps> = (props) => {
     onDragTargetResolve,
   } = props;
   const mergedRootClassName = cx(styles.root, rootClassName?.trim() || className?.trim());
-  const anchorPaddingValue = useMemo(() => {
-    if (anchorPadding === undefined) return null;
-    return typeof anchorPadding === 'number' ? `${anchorPadding}px` : anchorPadding;
-  }, [anchorPadding]);
+  const anchorPaddingValue = useMemo(() => toAnchorPaddingValue(anchorPadding), [anchorPadding]);
   const menuRef = useRef<HTMLDivElement>(null);
   const dragLayerRef = useRef<HTMLDivElement>(null);
   const contextRef = useRef<RuntimeContextRef>(createRuntimeContext());

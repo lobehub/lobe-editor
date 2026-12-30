@@ -1,14 +1,8 @@
 import { createStaticStyles } from '@lobehub/ui';
 
-export const ANCHOR_PADDING_CSS_VAR = '--lobe-block-anchor-padding';
+import { ANCHOR_PADDING_CSS_VAR, DEFAULT_BLOCK_ANCHOR_PADDING } from '../anchorPadding';
 
-/**
- * Default inline padding (px) reserved on the editor root so the floating
- * block menu / drag handle has room to render. Exported for consumers that
- * need to align surrounding chrome (e.g. a title section above the editor)
- * with the editor's content edge.
- */
-export const DEFAULT_BLOCK_ANCHOR_PADDING = 54;
+export { ANCHOR_PADDING_CSS_VAR, DEFAULT_BLOCK_ANCHOR_PADDING };
 
 export const styles = createStaticStyles(({ css, cssVar }) => ({
   dragHandle: css`

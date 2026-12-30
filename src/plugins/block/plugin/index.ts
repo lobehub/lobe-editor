@@ -17,6 +17,7 @@ import {
 import { KernelPlugin } from '@/editor-kernel/plugin';
 import type { IEditorKernel, IEditorPlugin, IEditorPluginConstructor } from '@/types';
 
+import { ANCHOR_PADDING_CSS_VAR, toAnchorPaddingValue } from '../anchorPadding';
 import { registerBlockMoveCommand } from '../command';
 import { BlockMenuService, IBlockMenuService } from '../service';
 
@@ -209,6 +210,18 @@ export const BlockPlugin: IEditorPluginConstructor<BlockPluginOptions> = class
   }
 
   onInit(editor: LexicalEditor): void {
+    // Set here as well as in ReactBlockPlugin: virtualized islands are editors of their own that
+    // get this plugin but not the React one, and their roots carry the padding rule.
+    const anchorPaddingValue = toAnchorPaddingValue(this.config?.anchorPadding);
+    if (anchorPaddingValue !== null) {
+      this.register(
+        editor.registerRootListener((rootElement, prevRootElement) => {
+          prevRootElement?.style.removeProperty(ANCHOR_PADDING_CSS_VAR);
+          rootElement?.style.setProperty(ANCHOR_PADDING_CSS_VAR, anchorPaddingValue);
+        }),
+      );
+    }
+
     const blockMenuService = this.kernel.requireService(IBlockMenuService);
 
     if (blockMenuService) {

@@ -228,3 +228,18 @@ describe('block action buttons over islands', () => {
     expect(context.blockElement).toBe(locator.element('b1'));
   });
 });
+
+describe('block anchor padding over islands', () => {
+  // The document editor's `anchorPadding` must reach every island root: islands carry the block
+  // plugin's padding rule, and without the variable they fall back to the 54px default, which
+  // pushes the body off the column the title and other chrome align to.
+  it('sets the configured anchor padding on every island root', async () => {
+    const kernel = Editor.createEditor().registerPlugins([[BlockPlugin, { anchorPadding: 0 }]]);
+    await render(kernel);
+    const islands = [...document.querySelectorAll<HTMLElement>('[data-virtual-editor-content]')];
+    expect(islands.length).toBeGreaterThan(0);
+    expect(
+      islands.map((island) => island.style.getPropertyValue('--lobe-block-anchor-padding')),
+    ).toEqual(islands.map(() => '0px'));
+  });
+});
